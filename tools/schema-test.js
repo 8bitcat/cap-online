@@ -140,7 +140,7 @@ const mock = http.createServer((req, res) => {
   await f.goto(base + 'index.html#/boka'); await f.waitForSelector('#mina .bokning', { timeout: 15000 });
   const kal = await f.$eval('#mina .kal-knapp', e => ({ href: e.getAttribute('href'), target: e.target, text: e.textContent })).catch(() => null);
   koll('knappen Lägg i kalendern under Mina bokningar', kal?.text.includes('Lägg i kalendern') && kal.target === '_blank', JSON.stringify(kal));
-  koll('rad om påminnelsen', norm(await f.$eval('#mina', e => e.textContent)).includes('påminnelse kvällen före varje pass'));
+  koll('rad om påminnelsen', norm(await f.$eval('#mina', e => e.textContent)).includes('påminnelse 24 timmar och en timme före varje pass'));
   await (await f.$('#mina .bokning')).evaluate(e => e.scrollIntoView({ block: 'center' })); await f.waitForTimeout(300);
   await f.screenshot({ path: path.join(UT, 'schema-3-forälder-kalender.png') });
   const ics = await fetch(kal.href);

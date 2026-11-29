@@ -328,8 +328,12 @@ function staendePanel(d) {
   const lista = (h.staende || []).slice().sort((a, b) => a.dag - b.dag || a.start.localeCompare(b.start));
   const fam = d.familj || [], namnFor = ids => fam.filter(x => ids.includes(x.id)).map(x => x.barn).join(' och ');
   const svar = st.staendeSvar?.klientId === k.id ? st.staendeSvar : null;
-  return `<section class="panel" id="staende">
+  // föräldern har önskat en stående tid i appen (Carl 2026-11-29): Haris godkänner eller nekar
+  const onsk = h.staendeOnskan || [];
+  return `<section class="panel ${onsk.length ? 'brand' : ''}" id="staende">
     <div class="section-head"><h3>Stående tider</h3><span class="small muted">${lista.length || ''}</span></div>
+    ${onsk.length ? `<div class="note small" style="margin:0 0 10px"><b>Föräldern önskar:</b><ul class="list small" style="margin-top:6px">${onsk.map(o => `<li class="row"><span class="grow"><b>${esc(staendeText(o))}</b>${fam.length > 1 ? ` · ${esc(namnFor(o.barnIds))}` : ''}<div class="muted">${esc(o.av || 'Föräldern')} · ${esc(fmtTid(o.t))}</div></span>
+      <button type="button" class="btn grad" data-action="klient-onskan-ja" data-oid="${o.id}">Godkänn</button> <button type="button" class="film" data-action="klient-onskan-nej" data-oid="${o.id}">Neka</button></li>`).join('')}</ul></div>` : ''}
     <p class="small muted" style="margin:0 0 8px">En stående tid bokas automatiskt varje vecka (eller varannan) där tiden finns och är ledig, innan veckan öppnas för andra. Den betalas som när du bokar: paketet, potten eller Swish. Föräldern får en notis.</p>
     ${lista.length ? `<ul class="list small">${lista.map(e => `<li class="row"><span class="grow"><b>${esc(staendeText(e))}</b>${fam.length > 1 ? ` · ${esc(namnFor(e.barnIds))}` : ''}${e.undantag?.length ? `<div class="muted">Avbokad vecka ${e.undantag.map(v => Number(v.split('-W')[1])).join(', ')}</div>` : ''}</span>
       <button type="button" class="film" data-action="klient-staende-bort" data-sid="${e.id}">✕</button></li>`).join('')}</ul>` : ''}
@@ -532,6 +536,20 @@ export async function klienterAction(action, el, e) {
 async function klienterActionNu(action, el, e) {
   const { toast, route, go } = ui;
   const d = st.vald, k = d?.klient;
+  if (action === 'klient-onskan-ja') {
+    el.disabled = true;
+    const r = await api.admin.post(`/admin/klient/${k.id}/staende`, { onskan: el.dataset.oid });
+    el.disabled = false;
+    if (!r.ok) { toast(`Gick inte: ${r.fel}`); return true; }
+    st.staendeSvar = { klientId: k.id, bokade: r.bokade || [], missade: r.missade || [] };
+    await klientLadda(k.id); toast('Godkänd. Föräldern får en notis.'); route(); return true;
+  }
+  if (action === 'klient-onskan-nej') {
+    if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Neka?'; setTimeout(() => { delete el.dataset.armed; el.textContent = 'Neka'; }, 4000); return true; }
+    const r = await api.admin.del(`/admin/klient/${k.id}/staende/${el.dataset.oid}`);
+    if (!r.ok) { toast(`Gick inte: ${r.fel}`); return true; }
+    await klientLadda(k.id); toast('Nekad. Föräldern får en notis.'); route(); return true;
+  }
   if (action === 'klient-staende-bort') {
     if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Ta bort?'; setTimeout(() => { delete el.dataset.armed; el.textContent = '✕'; }, 4000); return true; }
     const r = await api.admin.del(`/admin/klient/${k.id}/staende/${el.dataset.sid}`);

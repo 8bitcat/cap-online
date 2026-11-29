@@ -79,7 +79,7 @@ export async function hamtaMina(tvinga = false, bakgrund = false) {
   const start = Date.now();
   const r = await api.get('/mina', token());
   if (bakgrund && andrad >= start) return mina;
-  if (r.ok) mina = { foraldrar: r.foraldrar || [], bokningar: r.bokningar, planer: r.planer, klient: r.klient || null, bedomningar: r.bedomningar || [], media: r.media || [], familj: r.familj || [], kalFeed: r.kalFeed || null, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, hamtat: Date.now() };
+  if (r.ok) mina = { foraldrar: r.foraldrar || [], bokningar: r.bokningar, planer: r.planer, klient: r.klient || null, bedomningar: r.bedomningar || [], media: r.media || [], familj: r.familj || [], kalFeed: r.kalFeed || null, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, staende: r.staende || [], onskningar: r.onskningar || [], hamtat: Date.now() };
   if (r.ok) { sattRestid(r.klient?.installningar?.restid); synkaKalender(); blockFranMina(r); }
   return mina;
 }
@@ -230,13 +230,39 @@ export async function fyllMina(el) {
     ${m.pott ? `<h2>Din pott</h2>${pottKort(m.pott)}` : ''}
     ${paket.length ? `<h2 ${m.pott ? 'style="margin-top:22px"' : ''}>Ditt paket</h2>${paket.map(paketKort).join('')}` : ''}
     <h2 ${paket.length || m.pott ? 'style="margin-top:22px"' : ''}>Mina bokningar</h2>
-    ${bok ? `<ul class="list">${bok}</ul><p class="small muted" style="margin:6px 0 0">${store.notiser.push ? '🔔 Du får en påminnelse kvällen före varje pass.' : '🔔 Slå på notiser för CAP, så får du en påminnelse kvällen före varje pass.'}</p>` : '<p class="muted small">Inga bokade tider än.</p>'}
+    ${bok ? `<ul class="list">${bok}</ul><p class="small muted" style="margin:6px 0 0">${store.notiser.push ? '🔔 Du får en påminnelse 24 timmar och en timme före varje pass.' : '🔔 Slå på notiser för CAP, så får du en påminnelse 24 timmar och en timme före varje pass.'}</p>` : '<p class="muted small">Inga bokade tider än.</p>'}
     ${kalRuta(m)}
+    ${m.klient ? staendeRuta(m) : ''}
     ${kopPaket(m)}
     <h2 style="margin-top:22px">Pass med Haris</h2>
     ${planer ? `<div class="cards">${planer}</div>` : '<p class="muted small">När Haris delat ett pass med er syns det här, med tider, filmer och hans kommentarer.</p>'}
     ${m.klient ? `<p class="small" style="margin-top:14px"><a href="#/utveckling">📈 ${esc(m.klient.barn || 'Spelaren')}s utveckling: nivå, bedömningar och filmer ›</a></p>` : ''}`;
   el.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', ui.onAction));
+}
+
+// Stående tid (Carl 2026-11-29: "gör samma om föräldrarna vill boka sådana tider"). Föräldern önskar dag, tid och
+// varje/udda/jämna veckor. Haris godkänner på kundens sida, sedan bokas tiden av sig själv innan veckan öppnas.
+const DAGLANG = ['', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
+const staendeText = e => `${e.veckor ? 'Varannan' : 'Varje'} ${DAGLANG[e.dag]} ${e.start}${e.veckor ? ` (${e.veckor === 'udda' ? 'udda' : 'jämna'} veckor)` : ''}`;
+function staendeRuta(m) {
+  const fam = (m.familj || []).map(x => x.klient);
+  const namn = ids => fam.length > 1 ? fam.filter(x => ids?.includes(x.id)).map(x => x.barn).join(' och ') : '';
+  const rad = (e, vantar) => `<li class="row"><span class="grow"><b>${esc(staendeText(e))}</b>${namn(e.barnIds) ? ` · ${esc(namn(e.barnIds))}` : ''}
+    <div class="small muted">${vantar ? '⏳ Väntar på att Haris godkänner' : '✓ Bokas åt er av sig själv'}</div></span>
+    ${vantar ? `<button class="film" data-action="boka-staende-bort" data-id="${e.id}">Ta tillbaka</button>` : ''}</li>`;
+  const lista = [...(m.staende || []).map(e => rad(e, false)), ...(m.onskningar || []).map(e => rad(e, true))];
+  return `<h2 style="margin-top:22px">Stående tid</h2>
+    ${lista.length ? `<ul class="list">${lista.join('')}</ul>` : ''}
+    <details class="panel staende-onska" ${lista.length ? '' : 'open'}><summary><b>Önska en stående tid</b></summary>
+      <p class="small muted" style="margin:8px 0 10px">Samma tid varje vecka, eller varannan. Haris får ditt önskemål och godkänner det. Sedan bokas tiden åt er av sig själv, innan veckan öppnas för andra. En vecka ni inte kan avbokar ni som vanligt.</p>
+      <div class="rad-form">
+        <label>Dag <select id="onskDag">${DAGLANG.slice(1).map((n, i) => `<option value="${i + 1}">${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></label>
+        <label>Tid <input type="time" id="onskTid" step="300"></label>
+        <label>Veckor <select id="onskVeckor"><option value="">Varje vecka</option><option value="udda">Udda veckor</option><option value="jamna">Jämna veckor</option></select></label>
+      </div>
+      ${fam.length > 1 ? `<div class="chips" style="margin:10px 0 0">${fam.map(x => `<label class="check"><input type="checkbox" class="onsk-barn" value="${x.id}" checked><span>${esc(x.barn)}</span></label>`).join('')}</div>` : ''}
+      <button type="button" class="btn grad block" style="margin-top:12px" data-action="boka-staende-onska">Skicka önskemålet till Haris</button>
+    </details>`;
 }
 
 // Kalendern under Mina bokningar. I app 1.2 skriver appen själv i kalendern CAP; annars länken till prenumerationen.
@@ -393,6 +419,23 @@ async function bokaActionNu(action, el) {
     await kalAv(); toast('Kalendern CAP är borttagen från telefonen'); ritaKvar(); return true;
   }
   if (action === 'boka-klar-stang') { klar = null; ritaKvar(); return true; }
+  if (action === 'boka-staende-onska') {
+    const tid = document.getElementById('onskTid')?.value || '';
+    if (!tid) { toast('Välj vilken tid'); document.getElementById('onskTid')?.focus(); return true; }
+    const barnIds = [...document.querySelectorAll('.onsk-barn:checked')].map(x => x.value);
+    if (document.querySelector('.onsk-barn') && !barnIds.length) { toast('Välj vilka barn som ska ha tiden'); return true; }
+    el.disabled = true;
+    const r = await api.post('/mina/staende', { dag: +document.getElementById('onskDag').value, start: tid, veckor: document.getElementById('onskVeckor').value, barnIds }, token());
+    el.disabled = false;
+    if (!r.ok) { toast(`Gick inte: ${r.fel}`); return true; }
+    await hamtaMina(true); toast('Skickat till Haris. Du får en notis när han svarat.'); ritaKvar(); return true;
+  }
+  if (action === 'boka-staende-bort') {
+    if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Ta tillbaka?'; setTimeout(() => { delete el.dataset.armed; el.textContent = 'Ta tillbaka'; }, 4000); return true; }
+    const r = await api.del(`/mina/staende/${el.dataset.id}`, token());
+    if (!r.ok) { toast(`Gick inte: ${r.fel}`); return true; }
+    await hamtaMina(true); toast('Önskemålet är borttaget'); ritaKvar(); return true;
+  }
   if (action === 'boka-ark-stang') { betala = null; ritaKvar(); toast('Du kan betala senare under Mina bokningar.'); return true; }
   // Carl 2026-10-28: notisen när Haris öppnar en vecka når bara telefoner med notiser på
   if (action === 'boka-notis') {

@@ -414,6 +414,8 @@ const MANAD = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'o
 const veckaSpann = v => [0, 6].map(n => { const d = new Date(mandag(v).getTime() + n * 864e5); return `${d.getUTCDate()} ${MANAD[d.getUTCMonth()]}`; }).join(' – ');
 // stående tid varannan vecka: udda eller jämna veckonummer (utan e.veckor gäller varje vecka)
 const staendeVecka = (e, v) => !e.veckor || Number(v.split('-W')[1]) % 2 === (e.veckor === 'udda' ? 1 : 0);
+const DAGHEL = ['', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
+const staendeBeskr = e => `${e.veckor ? 'varannan' : 'varje'} ${DAGHEL[e.dag]} ${e.start}${e.veckor ? ` (${e.veckor === 'udda' ? 'udda' : 'jämna'} veckor)` : ''}`;
 const datumFor = (v, dag) => new Date(mandag(v).getTime() + (dag - 1) * 864e5).toISOString().slice(0, 10);
 const tidOk = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ''));
 function renSlot(s, gammal = null) {
@@ -1275,7 +1277,7 @@ export default {
       const kalFeed = kRad ? `/kal/familj/${kRad.id}/${await kalSig(env, 'familj', 'alla', kRad.id)}.ics` : null;
       const betK = kRad ? await betalare(env, kRad) : null;
       const foraldrar = betK ? [{ id: 'huvud', namn: betK.foralder || '', telefon: betK.telefon, huvud: true, du: !user.foralderId }, ...(betK.foraldrar || []).map(f => ({ ...publikForalder(f), kod: undefined, du: f.id === user.foralderId }))] : [];
-      return svar({ ok: true, foraldrar, block: blockFor(betK), kopta: (betK?.kop || []).filter(x => !x.aterkallad).map(x => x.id), bokningar, planer, klient, bedomningar, media, familj: familjData, kalFeed, betalning: publikBetalning({ ...cfg, pris: klientPris(klient, cfg) }), paket: klient ? paketSaldo(klient, veckor) : [], pott: klient ? pottSaldo(klient, veckor, cfg) : null });
+      return svar({ ok: true, foraldrar, staende: betK?.staende || [], onskningar: betK?.staendeOnskan || [], block: blockFor(betK), kopta: (betK?.kop || []).filter(x => !x.aterkallad).map(x => x.id), bokningar, planer, klient, bedomningar, media, familj: familjData, kalFeed, betalning: publikBetalning({ ...cfg, pris: klientPris(klient, cfg) }), paket: klient ? paketSaldo(klient, veckor) : [], pott: klient ? pottSaldo(klient, veckor, cfg) : null });
     }
 
     // Föräldern kommenterar ett moment i ett delat pass (Carl 2026-11-24: "dela passet med föräldrarna och lägga
@@ -1344,6 +1346,39 @@ export default {
         ...(restid >= 5 && restid <= 180 ? { restid } : {}), ...(typeof d.kalender === 'boolean' ? { kalender: d.kalender } : {}) };
       await sparaKlient(env, k);
       return svar({ ok: true, installningar: k.installningar });
+    }
+    // Föräldern önskar en stående tid (Carl 2026-11-29: "gör samma om föräldrarna vill boka sådana tider", Haris
+    // godkänner). Önskemålen ligger på familjens huvudklient: fk.staendeOnskan = [{id, dag, start, veckor, barnIds, t, av}].
+    // Haris får en notis och godkänner (blir en vanlig stående tid) eller nekar på kundens sida. DELETE tar tillbaka den.
+    const mso = /^\/mina\/staende(?:\/([a-z0-9]+))?$/.exec(p);
+    if (mso) {
+      const user = await sessionUser(env, req);
+      if (!user?.klientId) return fel('inte inloggad', 401);
+      const kRad = await hamtaKlient(env, user.klientId);
+      if (!kRad) return fel('kontot finns inte', 404);
+      const fk = await betalare(env, kRad);
+      if (req.method === 'DELETE' && mso[1]) {
+        fk.staendeOnskan = (fk.staendeOnskan || []).filter(x => x.id !== mso[1]);
+        await sparaKlient(env, fk);
+        return svar({ ok: true, onskningar: fk.staendeOnskan });
+      }
+      if (req.method !== 'POST' || mso[1]) return fel('okänd metod', 405);
+      const d = (await json()) || {};
+      const dag = Math.round(+d.dag), start = String(d.start || ''), veckor = ['udda', 'jamna'].includes(d.veckor) ? d.veckor : '';
+      if (!(dag >= 1 && dag <= 7) || !tidOk(start)) return fel('välj veckodag och tid');
+      const fam = fk.syskon?.length ? await familj(env, fk) : [fk];
+      const valda = (Array.isArray(d.barnIds) ? d.barnIds : []).filter(id => fam.some(x => x.id === id));
+      const barnIds = valda.length ? valda : [kRad.id];
+      const krock = x => x.dag === dag && x.start === start && (!x.veckor || !veckor || x.veckor === veckor);
+      if ((fk.staende || []).some(krock)) return fel('ni har redan den stående tiden', 409);
+      if ((fk.staendeOnskan || []).some(krock)) return fel('den tiden har ni redan önskat, Haris har inte svarat än', 409);
+      if ((fk.staendeOnskan || []).length >= 5) return fel('ni har redan fem önskemål som väntar på Haris');
+      const o = { id: nyttId('so'), dag, start, ...(veckor ? { veckor } : {}), barnIds, t: nu(), av: ren(user.namn || fk.foralder, 60) };
+      fk.staendeOnskan = [...(fk.staendeOnskan || []), o];
+      await sparaKlient(env, fk);
+      const namn = barnText(fam.filter(x => barnIds.includes(x.id)).map(x => x.barn)) || fk.barn;
+      tillHaris('Önskar en stående tid', `${namn} vill ha ${staendeBeskr(o)}. Godkänn eller neka på kundens sida.`, `/admin/klient/${fk.id}`);
+      return svar({ ok: true, onskningar: fk.staendeOnskan });
     }
     // Telefonens pushkod kopplas till kontot (Carl 2026-11-13: "vi har olika login på telefonerna"). av: true kopplar loss.
     if (p === '/mina/push' && req.method === 'POST') {
@@ -1578,7 +1613,8 @@ export default {
           const tel = k.huvud ? k.telefon : telefonNorm(d.telefon);
           if (!tel) return fel('mobilnumret ser fel ut');
           if (tel !== k.telefon) { const annan = await env.DB.get(`tel:${tel}`); if (annan && annan !== k.id) return fel('det numret finns redan på en annan klient', 409); }
-          const ny = renKlient(k.huvud ? { ...d, telefon: k.telefon } : d, k);
+          // allt som inte går att ändra i formuläret följer med (stående tider, föräldrar på kontot m.m., 2026-11-29)
+          const ny = { ...k, ...renKlient(k.huvud ? { ...d, telefon: k.telefon } : d, k) };
           if (tel !== k.telefon) {
             await env.DB.delete(`tel:${k.telefon}`); await env.DB.put(`tel:${tel}`, k.id); ny.telefon = tel;
             for (const sid of k.syskon || []) { const sk = await hamtaKlient(env, sid); if (sk) { sk.telefon = tel; await sparaKlient(env, sk); } }
@@ -1625,18 +1661,34 @@ export default {
         // stående tider: POST {dag, start} bokar direkt i kommande veckor där tiden finns; DELETE …/staende/<id>
         if (del === 'staende') {
           const fk = await betalare(env, barnK);
+          // DELETE på ett önskemål från föräldern = Haris nekar (föräldern får en notis)
+          const onskan = sub ? (fk.staendeOnskan || []).find(x => x.id === sub) : null;
+          if (req.method === 'DELETE' && onskan) {
+            fk.staendeOnskan = fk.staendeOnskan.filter(x => x !== onskan);
+            tillKlient(fk, 'bokning', 'Önskad stående tid', `Haris kan tyvärr inte ge er ${staendeBeskr(onskan)}. Prata gärna med honom om en annan tid.`, '/boka');
+            await sparaKlient(env, fk); return svar({ ok: true, staende: fk.staende || [], onskningar: fk.staendeOnskan });
+          }
           if (req.method === 'DELETE' && sub) {
             fk.staende = (fk.staende || []).filter(x => x.id !== sub);
             await sparaKlient(env, fk); return svar({ ok: true, staende: fk.staende });
           }
           if (req.method === 'POST') {
-            const dag = Math.round(+d.dag), start = String(d.start || ''), veckor = ['udda', 'jamna'].includes(d.veckor) ? d.veckor : '';
+            // {onskan: id} = Haris godkänner förälderns önskemål, annars {dag, start, veckor} från rutan på kundsidan
+            const o = d.onskan ? (fk.staendeOnskan || []).find(x => x.id === d.onskan) : null;
+            if (d.onskan && !o) return fel('önskemålet finns inte längre', 404);
+            const src = o || d;
+            const dag = Math.round(+src.dag), start = String(src.start || ''), veckor = ['udda', 'jamna'].includes(src.veckor) ? src.veckor : '';
+            const barnIds = o?.barnIds?.length ? o.barnIds : [barnK.id];
             if (!(dag >= 1 && dag <= 7) || !tidOk(start)) return fel('välj veckodag och tid');
             // samma dag och tid finns redan, utom när den ena är udda och den andra jämna veckor
-            if ((fk.staende || []).some(x => x.dag === dag && x.start === start && x.barnIds.includes(barnK.id) && (!x.veckor || !veckor || x.veckor === veckor))) return fel('den stående tiden finns redan', 409);
+            if ((fk.staende || []).some(x => x.dag === dag && x.start === start && x.barnIds.some(id => barnIds.includes(id)) && (!x.veckor || !veckor || x.veckor === veckor))) return fel('den stående tiden finns redan', 409);
             if ((fk.staende || []).length >= 10) return fel('högst tio stående tider per familj');
-            const e = { id: nyttId('st'), dag, start, ...(veckor ? { veckor } : {}), barnIds: [barnK.id], fran: idag(), skapad: nu(), undantag: [] };
+            const e = { id: nyttId('st'), dag, start, ...(veckor ? { veckor } : {}), barnIds, fran: idag(), skapad: nu(), undantag: [], ...(o ? { onskad: o.t } : {}) };
             fk.staende = [...(fk.staende || []), e];
+            if (o) {
+              fk.staendeOnskan = fk.staendeOnskan.filter(x => x !== o);
+              tillKlient(fk, 'bokning', 'Er stående tid är godkänd', `Haris har godkänt ${staendeBeskr(o)}. Tiden bokas åt er de veckor den finns.`, '/boka');
+            }
             await sparaKlient(env, fk);
             // boka direkt i de kommande veckorna som redan finns
             const nuV = veckaAv();

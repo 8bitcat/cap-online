@@ -10,12 +10,13 @@ const OPPNA = (text, alt = 'Listan Klienter med Alva Lind markerad') => ({ rubri
 const AMNEN = [
   {
     id: 'staende', ikon: '🔁', titel: 'Stående tid', kort: 'Samma tid varje vecka, bokas av sig själv.',
-    intro: 'Har en kund samma tid varje vecka? Lägg in den som en stående tid. Då bokas kunden in varje vecka innan veckan öppnas för andra, så du slipper boka själv och ingen annan hinner ta tiden.',
+    intro: 'Har en kund samma tid varje vecka, eller varannan? Lägg in den som en stående tid. Då bokas kunden in innan veckan öppnas för andra, så du slipper boka själv och ingen annan hinner ta tiden.',
     steg: [
       OPPNA('Gå till <b>Klienter</b> och tryck på barnet som ska ha tiden <span class="guide-gul">(gul ram)</span>.'),
-      { rubrik: 'Välj dag och tid', text: 'Scrolla ner till <b>Stående tider</b>. Välj <b>dag</b> och skriv när passet <b>börjar</b>, precis som tiden står under Tider. Kommer kunden varannan vecka väljer du <b>Udda veckor</b> eller <b>Jämna veckor</b>. Tryck <b>Lägg till stående tid</b>.', bild: 't1-valj.jpg', alt: 'Rutan Stående tider med torsdag och 17:30 ifyllda' },
+      { rubrik: 'Välj dag och tid', text: 'Scrolla ner till <b>Stående tider</b>. Välj <b>dag</b> och skriv när passet <b>börjar</b>, precis som tiden står under Tider. Kommer kunden varannan vecka väljer du <b>Udda veckor</b> eller <b>Jämna veckor</b>. Tryck <b>Lägg till stående tid</b>.', bild: 't1-valj.jpg', alt: 'Rutan Stående tider med torsdag, 17:30 och udda veckor ifyllda' },
       { rubrik: 'Se vad som bokades', text: 'Tiden står i listan, till exempel <b>Varje torsdag 17:30</b>. Veckor du redan har lagt ut bokas direkt, och under <b>Bokad</b> ser du vilka. <b>Kunde inte bokas</b> betyder att veckan saknar den tiden eller att någon annan redan har bokat den.', bild: 't2-bokad.jpg', alt: 'Varje torsdag 17:30, bokad två veckor' },
       { rubrik: 'Nya veckor bokas av sig själva', text: 'När du lägger ut eller kopierar tiderna för en ny vecka bokas kunden in direkt, innan du öppnar veckan. Under <b>Tider</b> står passet som <b>Bokad … av Haris</b>.', bild: 't3-ny-vecka.jpg', alt: 'Tider: torsdag 17:30 bokad av Alva, av Haris' },
+      { rubrik: 'När föräldern önskar en tid', text: 'Föräldrarna kan också önska en stående tid i appen, under <b>Boka</b>. Du får en notis, och på kundens sida står <b>Föräldern önskar</b>. Tryck <b>Godkänn</b>, så blir det en stående tid och bokas direkt. Tryck <b>Neka</b> om det inte går. Föräldern får en notis i båda fallen.', bild: 't4-onskan.jpg', alt: 'Föräldern önskar: varannan torsdag 17:30, med knapparna Godkänn och Neka' },
     ],
     bra: [
       '<b>Varannan vecka:</b> välj Udda eller Jämna veckor. Veckonumret står under Tider, så du ser direkt vilka veckor kunden bokas in.',
