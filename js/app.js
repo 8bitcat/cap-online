@@ -14,6 +14,7 @@ import { api } from './api.js';
 import { kalAvsluta } from './kalender.js';
 import { kollaAppVersion } from './appversion.js';
 import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js';
+import { guidePanel, guideView } from './admin-guide.js';
 import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js';
 
 const view = document.getElementById('view');
@@ -145,6 +146,7 @@ const routes = [
   [/^\/utveckling(?:\/([a-z0-9]+))?$/, utvecklingPage],
   [/^\/mina-pass$/, minaPassPage],
   [/^\/mer$/, merPage],
+  [/^\/guide(?:\/([a-z]+))?$/, id => guideView(id, 'foralder')], // föräldrarnas guide, överst under Mer (2026-11-29)
   [/^\/film\/([a-z0-9]+)$/, id => filmPage(id)],
   [/^\/filmer$/, filmerPage],
   [/^\/prototyper$/, () => go('/mer')],
@@ -244,7 +246,7 @@ function renderTabs() {
 function activeTab(path) {
   if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide')) return '/admin/mer'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
   const alias = { '/plan': '/planera', '/modul': '/utbildning', '/nasta-steg': '/bibliotek', '/spelarkort': '/spelarkort', '/passet': '/', '/notiser': '/bibliotek', '/med-haris': '/boka', '/mina-pass': '/boka', '/utveckling': '/' };
-  Object.assign(alias, { '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
+  Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
   for (const k in alias) if (path.startsWith(k)) return alias[k];
   const tabs = TABS.app;
   const hit = tabs.map(t => t[0]).filter(h => h !== '/' && path.startsWith(h)).sort((a, b) => b.length - a.length)[0];
@@ -723,6 +725,7 @@ function merPage() {
   const rad = (href, ic, t, d) => `<a class="card" href="#${href}"><div class="card-body" style="flex-direction:row;align-items:center;gap:12px"><span style="font-size:22px">${ic}</span><span style="min-width:0"><b>${t}</b><div class="small muted">${d}</div></span></div></a>`;
   return `
   <section><div class="eyebrow">Mer</div><h1>${p ? esc(p.name) : 'Mer'}</h1></section>
+  ${store.session?.user?.klientId ? guidePanel('foralder') : ''}
   <section class="cards">
     ${store.session?.user?.klientId ? rad('/utveckling', '📈', 'Utveckling', 'Nivå hos Haris, bedömningar över tid, filmer och ljud från passen') : ''}
     ${(() => { const m = minaNu(); const kvar = (m.paket || []).reduce((n, p) => n + p.kvar, 0) + (m.pott?.passKvar || 0); return m.klient && ((m.paket || []).length || m.pott || (m.klient.passLogg || []).length) ? rad('/mina-pass', '🎟', m.pott ? `Mina pass: ${kr(m.pott.saldo)} i potten` : `Mina pass: ${kvar} kvar`, m.pott ? `Räcker till ${m.pott.passKvar} pass · potten, paket och historik` : 'Paket, inlagda pass och historik') : ''; })()}

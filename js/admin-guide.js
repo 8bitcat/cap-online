@@ -61,25 +61,79 @@ const AMNEN = [
   },
 ];
 
+// Föräldrarnas guide (Carl 2026-11-29: "skriv i guiden" om stående tider, och guiden i appen i stället för länkar).
+// Samma uppbyggnad som Haris guide, överst under Mer för föräldrarna. Bilderna: assets/guide/p-*.jpg och f*.jpg.
+const FORALDER = [
+  {
+    id: 'staende', ikon: '🔁', titel: 'Stående tid', kort: 'Samma tid varje vecka eller varannan.',
+    intro: 'Tränar ni samma tid varje vecka, eller varannan? Önska en stående tid. När Haris har godkänt den bokas tiden åt er av sig själv, innan veckan öppnas för andra.',
+    steg: [
+      { rubrik: 'Önska tiden', text: 'Tryck på <b>Med Haris</b> och scrolla ner till <b>Stående tid</b>. Välj <b>dag</b>, <b>tid</b> och om det gäller <b>varje vecka</b> eller <b>udda</b> eller <b>jämna veckor</b>. Tryck <b>Skicka önskemålet till Haris</b>.', bild: 'f1-onska.jpg', alt: 'Önska en stående tid: torsdag 17:30, jämna veckor' },
+      { rubrik: 'Vänta på Haris', text: 'Önskemålet står i listan med <b>Väntar på att Haris godkänner</b>. Haris får en notis, och du får en notis när han har svarat. Ångrar du dig trycker du <b>Ta tillbaka</b>.', bild: 'f2-vantar.jpg', alt: 'Varannan torsdag 17:30, väntar på att Haris godkänner' },
+      { rubrik: 'Klart', text: 'När Haris har godkänt står det <b>Bokas åt er av sig själv</b>. Tiden bokas varje vecka den finns, och du får en notis för varje bokning. Passen syns under <b>Mina bokningar</b>.', bild: 'f3-godkand.jpg', alt: 'Varannan torsdag 17:30, bokas åt er av sig själv' },
+    ],
+    bra: [
+      '<b>Udda och jämna veckor</b> följer veckonumret, som står vid varje vecka under Med Haris.',
+      '<b>En vecka ni inte kan:</b> avboka passet som vanligt under Mina bokningar. Den veckan bokas inte om, och nästa vecka bokas som vanligt.',
+      '<b>Betalning:</b> som när ni bokar själva. Passet dras ur paketet eller potten, annars betalar ni med Swish.',
+      '<b>Sluta med tiden</b> eller byta tid: säg till Haris.',
+    ],
+  },
+  {
+    id: 'syskon', ikon: '👧', titel: 'Lägg till syskon', kort: 'Fler barn på samma konto.',
+    intro: 'Tränar fler av era barn hos Haris? Lägg till syskonet på ert konto. Ni loggar in som vanligt och ser alla barnen, och varje barn får en egen nivå och egna resultat.',
+    steg: [
+      { rubrik: 'Öppna Inställningar', text: 'Tryck på <b>Mer</b> och sedan <b>Inställningar</b>. Scrolla ner till <b>Barn på kontot</b> och tryck <b>➕ Lägg till syskon</b>.', bild: 'p-s1-syskon.jpg', alt: 'Barn på kontot med formuläret Lägg till syskon' },
+      { rubrik: 'Skriv namn och födelseår', text: 'Skriv syskonets <b>förnamn</b>, välj <b>födelseår</b> och tryck <b>Lägg till</b>. Haris får en notis.', bild: 'p-s2-klart.jpg', alt: 'Barn på kontot visar nu Alva och Leo' },
+    ],
+    bra: [
+      '<b>När ni bokar</b> kryssar ni i vilka barn som kommer. Passet kostar samma oavsett hur många barn som kommer.',
+      '<b>Gemensamt:</b> inloggning, bokningar, paket och pott gäller hela familjen.',
+      '<b>Fel namn eller år?</b> Säg till Haris, så rättar han det.',
+    ],
+  },
+  {
+    id: 'foralder', ikon: '👤', titel: 'Två föräldrar', kort: 'Bjud in den andra föräldern.',
+    intro: 'Vill båda föräldrarna följa barnet? Bjud in den andra föräldern. Hen får en egen inloggning och ser samma bokningar, pass och spelarkort som du.',
+    steg: [
+      { rubrik: 'Bjud in', text: 'Tryck på <b>Mer</b> och sedan <b>Inställningar</b>. Scrolla ner till <b>Föräldrar på kontot</b> och tryck <b>➕ Bjud in en förälder</b>. Skriv <b>namn</b> och <b>mobilnummer</b> och tryck <b>Bjud in</b>.', bild: 'p-f1-bjud.jpg', alt: 'Bjud in en förälder med namn och mobilnummer ifyllda' },
+      { rubrik: 'Skicka inbjudan', text: 'Tryck <b>Skicka inbjudan</b>. Meddelanden öppnas med ett färdigt sms med länken till appen och en kod, och du trycker skicka. Den andra föräldern loggar in med sitt eget nummer och koden och väljer sedan ett eget lösenord.', bild: 'p-f2-skicka.jpg', alt: 'Ali är inbjuden, med knappen Skicka inbjudan' },
+    ],
+    bra: [
+      '<b>Båda får notiserna</b> från Haris och ser samma bokningar och pass.',
+      '<b>Glömt lösenordet?</b> Tryck Glömt lösenordet? när du loggar in, så får du en ny kod.',
+      '<b>Ta bort en förälder</b> med ✕ vid namnet under Föräldrar på kontot.',
+    ],
+  },
+];
+
+// vem: 'haris' (Admin → Mer) eller 'foralder' (Mer)
+const VARIANT = {
+  haris: { amnen: AMNEN, bas: '#/admin/guide', mer: '#/admin/mer', under: 'Allt gör du på kundens sida under Klienter.' },
+  foralder: { amnen: FORALDER, bas: '#/guide', mer: '#/mer', under: '' },
+};
+
 // Rutan överst under Mer: välj vad du vill göra
-export function guidePanel() {
+export function guidePanel(vem = 'haris', { lank = true } = {}) {
+  const g = VARIANT[vem];
   return `<section class="panel guide-val">
-    <div class="section-head"><h3>📖 Hur gör jag?</h3><a class="small" href="#/admin/guide">Guiden ›</a></div>
+    <div class="section-head"><h3>📖 Hur gör jag?</h3>${lank ? `<a class="small" href="${g.bas}">Guiden ›</a>` : ''}</div>
     <p class="small muted" style="margin:0 0 10px">Välj vad du vill göra, så visar guiden steg för steg med bilder.</p>
-    <ul class="list">${AMNEN.map(a => `<li><a class="row guide-rad" href="#/admin/guide/${a.id}"><span class="guide-ikon" aria-hidden="true">${a.ikon}</span><span class="grow"><b>${esc(a.titel)}</b><div class="small muted">${esc(a.kort)}</div></span><span class="muted" aria-hidden="true">›</span></a></li>`).join('')}</ul>
+    <ul class="list">${g.amnen.map(a => `<li><a class="row guide-rad" href="${g.bas}/${a.id}"><span class="guide-ikon" aria-hidden="true">${a.ikon}</span><span class="grow"><b>${esc(a.titel)}</b><div class="small muted">${esc(a.kort)}</div></span><span class="muted" aria-hidden="true">›</span></a></li>`).join('')}</ul>
   </section>`;
 }
 
-export function guideView(id) {
-  const a = AMNEN.find(x => x.id === id);
-  const flikar = `<div class="chips">${AMNEN.map(x => `<a class="chip ${a && x.id === a.id ? 'brand on' : ''}" href="#/admin/guide/${x.id}">${x.ikon} ${esc(x.titel)}</a>`).join('')}</div>`;
+export function guideView(id, vem = 'haris') {
+  const g = VARIANT[vem];
+  const a = g.amnen.find(x => x.id === id);
+  const flikar = `<div class="chips">${g.amnen.map(x => `<a class="chip ${a && x.id === a.id ? 'brand on' : ''}" href="${g.bas}/${x.id}">${x.ikon} ${esc(x.titel)}</a>`).join('')}</div>`;
   const topp = `<section>
-    <a class="back" href="#/admin/mer">‹ Mer</a>
+    <a class="back" href="${g.mer}">‹ Mer</a>
     <div class="eyebrow">Guide</div><h1 style="margin:0">${a ? esc(a.titel) : 'Hur gör jag?'}</h1>
-    <p class="small muted">${a ? 'Allt gör du på kundens sida under Klienter.' : 'Välj vad du vill göra.'}</p>
+    <p class="small muted">${a ? g.under : 'Välj vad du vill göra.'}</p>
     ${flikar}
   </section>`;
-  if (!a) return topp + guidePanel().replace('<a class="small" href="#/admin/guide">Guiden ›</a>', '');
+  if (!a) return topp + guidePanel(vem, { lank: false });
   return `${topp}
   <p class="muted" style="margin:0 0 6px">${esc(a.intro)}</p>
   <ol class="guide-steg">${a.steg.map(s => `<li>
@@ -87,5 +141,5 @@ export function guideView(id) {
     <img src="assets/guide/${s.bild}" alt="${esc(s.alt)}" width="390" height="664" loading="lazy">
   </li>`).join('')}</ol>
   <section class="panel"><h3>Bra att veta</h3><ul class="small guide-bra">${a.bra.map(t => `<li>${t}</li>`).join('')}</ul></section>
-  <p class="small muted" style="text-align:center">Bilderna kommer från ett testkonto. Frågor om appen till Carl.</p>`;
+  <p class="small muted" style="text-align:center">Bilderna kommer från ett testkonto.${vem === 'haris' ? ' Frågor om appen till Carl.' : ' Frågor? Hör av dig till Haris.'}</p>`;
 }
