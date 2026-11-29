@@ -412,6 +412,8 @@ function mandag(v) {
 const veckaPlus = (v, n) => veckaAv(new Date(mandag(v).getTime() + n * 7 * 864e5));
 const MANAD = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const veckaSpann = v => [0, 6].map(n => { const d = new Date(mandag(v).getTime() + n * 864e5); return `${d.getUTCDate()} ${MANAD[d.getUTCMonth()]}`; }).join(' – ');
+// stående tid varannan vecka: udda eller jämna veckonummer (utan e.veckor gäller varje vecka)
+const staendeVecka = (e, v) => !e.veckor || Number(v.split('-W')[1]) % 2 === (e.veckor === 'udda' ? 1 : 0);
 const datumFor = (v, dag) => new Date(mandag(v).getTime() + (dag - 1) * 864e5).toISOString().slice(0, 10);
 const tidOk = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ''));
 function renSlot(s, gammal = null) {
@@ -622,14 +624,15 @@ function noteraKlient(k, typ, title, text, hash = '') {
 // ---------- påminnelse inför passet (Khaleds mamma via Haris 2026-11-22: "kan man få notis inför träningspassen?") ----------
 // Carl 2026-11-24: "en notis kommer 24h innan, och att man får en notis när det är dags att åka". Två påminnelser:
 // 24 timmar före och när det är dags att åka (passets start minus familjens restid, 45 min om inget annat är valt
-// under Inställningar). En påminnelse som skulle ha gått innan tiden bokades skickas inte. Har familjen passen i
-// telefonens kalender (appen 1.4, installningar.kalender) kommer samma två larm därifrån, och då skickas inga notiser.
+// under Inställningar). En påminnelse som skulle ha gått innan tiden bokades skickas inte. Notiserna går även när
+// familjen har passen i telefonens kalender (Haris 2026-11-29: "24 h o 1 h innan", som notiser i appen och inte bara
+// larm i kalendern). Restiden är 60 min om familjen inte valt annat (var 45 före 2026-11-29).
 // Schemat kör var 15:e minut ([triggers] i wrangler.toml). Att en påminnelse gått iväg sparas som
 // pam:<vecka>:<tid>:<bokningens tid>:<dygn|aka> (egen nyckel, så att schemat aldrig skriver över en vecka som någon
 // bokar i samtidigt). Haris kan stänga av typen paminnelse under Admin → Mer → Notiser.
 const dagFore = dag => new Date(Date.parse(`${dag}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const RESTID = 45;
+const RESTID = 60;
 const restidAv = k => { const r = Math.round(+k?.installningar?.restid || 0); return r >= 5 && r <= 180 ? r : RESTID; };
 function paminnNar(v, s, restid = RESTID) {
   const start = utcAv(datumFor(v, s.dag), s.start).getTime();
@@ -651,8 +654,8 @@ async function paminnelser(env, nuL = lokal()) {
       const alla = paminnNar(v, s);
       if (!alla.length || nuL < alla[0].nar) continue;
       const k = await env.DB.get(`klient:${b.uid}`, 'json');
-      // föräldern kan stänga av påminnelsen under Inställningar (Carl 2026-11-22); med passen i kalendern kommer larmen därifrån
-      if (k?.installningar?.paminnelse === false || k?.installningar?.kalender === true) continue;
+      // föräldern kan stänga av påminnelsen under Inställningar (Carl 2026-11-22)
+      if (k?.installningar?.paminnelse === false) continue;
       const lista = paminnNar(v, s, restidAv(k)).filter(x => nuL >= x.nar);
       if (!lista.length) continue;
       const nar = lista.at(-1); // har schemat missat en, skickas bara den senaste
@@ -901,6 +904,9 @@ export default {
     // i varje kommande vecka där tiden finns och är ledig: när Haris lägger ut eller ändrar en vecka (innan den öppnas
     // för andra) och när han lägger till den stående tiden. Betalning som när Haris bokar: paketet, potten, annars Swish.
     // Avbokas en stående tid en viss vecka läggs veckan i undantag, så att den inte bokas om.
+    // Varannan vecka (Haris 2026-11-29: "två personer som har stående tider varannan vecka … kategorisera i udda o jämna
+    // veckor"): e.veckor = 'udda' | 'jamna' efter veckonumret, utan fältet varje vecka. Ett år med vecka 53 (2026) ger
+    // två udda veckor i rad över nyår (53 och 1), precis som i almanackan.
     const bokaStaende = async (veckorAttBoka, { bara = null } = {}) => {
       const klienter = (await hamtaKlienter(env)).filter(x => x.staende?.length && (!bara || x.id === bara));
       const ut = { bokade: [], missade: [], veckor: [] };
@@ -912,7 +918,7 @@ export default {
       for (const fk of klienter) {
         const fam = fk.syskon?.length ? await familj(env, fk) : [fk];
         for (const e of fk.staende) for (const w of veckorAttBoka) {
-          if (!w.slots?.length || (e.undantag || []).includes(w.v)) continue;
+          if (!w.slots?.length || (e.undantag || []).includes(w.v) || !staendeVecka(e, w.v)) continue;
           const dagen = datumFor(w.v, e.dag);
           if (dagen < (e.fran || '') || `${dagen}T${e.start}` <= nuL) continue;
           const s = w.slots.find(x => x.dag === e.dag && x.start === e.start);
@@ -1624,11 +1630,12 @@ export default {
             await sparaKlient(env, fk); return svar({ ok: true, staende: fk.staende });
           }
           if (req.method === 'POST') {
-            const dag = Math.round(+d.dag), start = String(d.start || '');
+            const dag = Math.round(+d.dag), start = String(d.start || ''), veckor = ['udda', 'jamna'].includes(d.veckor) ? d.veckor : '';
             if (!(dag >= 1 && dag <= 7) || !tidOk(start)) return fel('välj veckodag och tid');
-            if ((fk.staende || []).some(x => x.dag === dag && x.start === start && x.barnIds.includes(barnK.id))) return fel('den stående tiden finns redan', 409);
+            // samma dag och tid finns redan, utom när den ena är udda och den andra jämna veckor
+            if ((fk.staende || []).some(x => x.dag === dag && x.start === start && x.barnIds.includes(barnK.id) && (!x.veckor || !veckor || x.veckor === veckor))) return fel('den stående tiden finns redan', 409);
             if ((fk.staende || []).length >= 10) return fel('högst tio stående tider per familj');
-            const e = { id: nyttId('st'), dag, start, barnIds: [barnK.id], fran: idag(), skapad: nu(), undantag: [] };
+            const e = { id: nyttId('st'), dag, start, ...(veckor ? { veckor } : {}), barnIds: [barnK.id], fran: idag(), skapad: nu(), undantag: [] };
             fk.staende = [...(fk.staende || []), e];
             await sparaKlient(env, fk);
             // boka direkt i de kommande veckorna som redan finns

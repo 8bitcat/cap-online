@@ -83,6 +83,28 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.waitForFunction(() => !document.querySelector('[data-action=klient-staende-bort]'), null, { timeout: 8000 }).catch(() => {});
   koll('borttagen: inga stående tider, V2 och V3 är kvar', !(await adm('GET', `/admin/klient/${ella}`)).klient.staende?.length && (await tid(V2))?.bokad?.uid === ella && (await tid(V3))?.bokad?.uid === ella);
 
+  // ---- varannan vecka (Haris 2026-11-29): udda eller jämna veckonummer ----
+  const par = v => (Number(v.split('-W')[1]) % 2 ? 'udda' : 'jamna');
+  await a.selectOption('form[data-form=klient-staende] select[name=dag]', '2'); await a.fill('form[data-form=klient-staende] input[name=start]', '18:00');
+  await a.selectOption('form[data-form=klient-staende] select[name=veckor]', par(V2));
+  await a.click('form[data-form=klient-staende] button[type=submit]');
+  await a.waitForFunction(() => /Varannan tisdag 18:00/.test(document.querySelector('#staende')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  const panel2 = (await a.textContent('#staende').catch(() => '')).replace(/\s+/g, ' ');
+  koll(`kundsidan: Varannan tisdag 18:00 (${par(V2) === 'udda' ? 'udda' : 'jämna'} veckor)`, panel2.includes(`Varannan tisdag 18:00 (${par(V2) === 'udda' ? 'udda' : 'jämna'} veckor)`), panel2.slice(0, 260));
+  await a.screenshot({ path: path.join(UT, 'staende-2-varannan.png'), fullPage: false });
+  // bokad exakt de veckor som har samma udda/jämna veckonummer (över nyår 2026/27 är både vecka 53 och 1 udda)
+  const bokadeV = async () => (await Promise.all([V1, V2, V3].map(async v => [v, (await tid(v, '18:00'))?.bokad?.uid === ella]))).map(([v, ja]) => `${v}:${ja ? 'bokad' : '-'}`).join(' ');
+  const vantat = valt => [V1, V2, V3].map(v => `${v}:${par(v) === valt ? 'bokad' : '-'}`).join(' ');
+  const forsta = await bokadeV();
+  koll(`varannan: bara ${par(V2) === 'udda' ? 'udda' : 'jämna'} veckor bokade`, forsta === vantat(par(V2)), forsta);
+  const andra = par(V2) === 'udda' ? 'jamna' : 'udda';
+  const motsatt = await adm('POST', `/admin/klient/${ella}/staende`, { dag: 2, start: '18:00', veckor: andra });
+  const alla = await bokadeV();
+  koll('samma tid de andra veckorna går att lägga till, och då är alla tre bokade', motsatt.ok && alla === [V1, V2, V3].map(v => `${v}:bokad`).join(' '), `${alla} ${motsatt.fel || ''}`);
+  const dubbel = await adm('POST', `/admin/klient/${ella}/staende`, { dag: 2, start: '18:00', veckor: par(V2) });
+  const varje = await adm('POST', `/admin/klient/${ella}/staende`, { dag: 2, start: '18:00' });
+  koll('samma veckor igen, eller varje vecka, stoppas', !dubbel.ok && !varje.ok, `${dubbel.fel} / ${varje.fel}`);
+
   for (const v of [V1, V2, V3, V4]) await adm('PUT', `/admin/vecka/${v}`, { oppen: false, slots: [], notis: false });
   await adm('DELETE', `/admin/klient/${ella}`); await adm('DELETE', `/admin/klient/${annan}`);
   koll('inga sidfel', !errs.length, errs.join(' | '));

@@ -123,8 +123,10 @@ const mock = http.createServer((req, res) => {
   koll('texten', pm?.title === 'Träning med Haris i morgon' && /^Leo tränar i morgon, mån \d+ \w+ kl 16:00–17:00, X\.$/.test(pm?.text || ''), pm?.text);
   const p3 = await adm('POST', '/admin/paminnelser', { nu: `${sondag}T16:20` });
   koll('ingen dubbel påminnelse', p3.skickade === 0, JSON.stringify(p3));
-  const p45 = await adm('POST', '/admin/paminnelser', { nu: `${mandagDatum.toISOString().slice(0, 10)}T15:20` });
-  koll('dags att åka 45 min före', p45.skickade === 1 && p45.paminnelser[0]?.title === 'Dags att åka till träningen', JSON.stringify(p45).slice(0, 200));
+  const p14 = await adm('POST', '/admin/paminnelser', { nu: `${mandagDatum.toISOString().slice(0, 10)}T14:50` });
+  koll('inget «dags att åka» 70 min före', p14.skickade === 0, JSON.stringify(p14).slice(0, 200));
+  const p45 = await adm('POST', '/admin/paminnelser', { nu: `${mandagDatum.toISOString().slice(0, 10)}T15:00` });
+  koll('dags att åka 60 min före (Haris 2026-11-29: 1 h innan)', p45.skickade === 1 && p45.paminnelser[0]?.title === 'Dags att åka till träningen', JSON.stringify(p45).slice(0, 200));
   const p4 = await adm('POST', '/admin/paminnelser', { nu: `${mandagDatum.toISOString().slice(0, 10)}T16:30` });
   koll('ingen påminnelse när passet redan börjat', p4.skickade === 0);
 
@@ -147,7 +149,7 @@ const mock = http.createServer((req, res) => {
   koll('kalenderfilen', ics.status === 200 && (ics.headers.get('content-type') || '').startsWith('text/calendar'), `${ics.status} ${ics.headers.get('content-type')}`);
   koll('rätt tid i UTC (14:00 svensk vintertid = 13:00 UTC)', icsText.includes(`DTSTART:${dagStr}T130000Z`) && icsText.includes(`DTEND:${dagStr}T140000Z`), icsText.split('\r\n').filter(x => /^DT(START|END)/.test(x)).join(' '));
   const ofalt = icsText.replace(/\r\n /g, '');
-  koll('rubrik, plats och larm dagen före + dags att åka', ofalt.includes('SUMMARY:Träning med CAP (Leo)') && ofalt.includes('LOCATION:Hisings Backa\\, Göteborg') && ofalt.includes('TRIGGER:-P1D') && ofalt.includes('TRIGGER:-PT45M') && ofalt.includes('Dags att åka till Hisings Backa'), ofalt.split('\r\n').filter(x => /^(SUMMARY|LOCATION|DESCRIPTION)/.test(x)).join(' | '));
+  koll('rubrik, plats och larm dagen före + dags att åka', ofalt.includes('SUMMARY:Träning med CAP (Leo)') && ofalt.includes('LOCATION:Hisings Backa\\, Göteborg') && ofalt.includes('TRIGGER:-P1D') && ofalt.includes('TRIGGER:-PT60M') && ofalt.includes('Dags att åka till Hisings Backa'), ofalt.split('\r\n').filter(x => /^(SUMMARY|LOCATION|DESCRIPTION)/.test(x)).join(' | '));
   koll('inga rader över 75 byte', icsText.split('\r\n').every(r => Buffer.byteLength(r) <= 75));
 
   // ---- prenumerationerna: familjens och Haris ----

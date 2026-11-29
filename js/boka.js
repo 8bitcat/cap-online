@@ -36,7 +36,7 @@ export function bokaInit(deps) {
   ui = deps;
   // appen tillbaka i förgrunden: hämta bokningarna, så att kalendern CAP hänger med (Haris kan ha bokat eller avbokat)
   document.addEventListener('visibilitychange', () => { if (!document.hidden && kalStod() && token()) hamtaMina(true, true); });
-  // larmen i kalendern (24 h + dags att åka) ersätter påminnelsenotiserna, så att ingen får dubbelt
+  // om larmen ligger i kalendern sparas på kontot (servern skickar notiserna ändå, sedan 2026-11-29)
   document.addEventListener('cap:kalender', e => {
     const larm = !!e.detail?.larm, k = mina.klient;
     if (!token() || !k || !!k.installningar?.kalender === larm) return;

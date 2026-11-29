@@ -65,13 +65,13 @@ const lokal = d => d.toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' }).r
   const ics = await fetch(API + mina.kalFeed).then(r => r.text());
   koll('kalenderfilen: larm dagen före och 30 min före', ics.includes('TRIGGER:-P1D') && ics.includes('TRIGGER:-PT30M') && ics.includes('Dags att åka till Backavallen'), (ics.match(/TRIGGER:[^\r\n]+/g) || []).join(','));
 
-  // ---- med larmen i kalendern: inga notiser ----
+  // ---- med larmen i kalendern: notiserna går ändå (Haris 2026-11-29: notiser i appen, inte bara kalendern) ----
   await adm('POST', `/admin/klient/${ella}/boka`, { v: V, slot: s18 });
   await j('PUT', '/mina/installningar', { kalender: true }, ftok);
   pushLogg.length = 0;
   const start18 = new Date(start.getTime() + 3600e3);
   await adm('POST', '/admin/paminnelser', { nu: lokal(new Date(start18.getTime() - 864e5 + 60e3)) });
-  koll('larmen i kalendern: ingen notis', !pushLogg.some(x => /Träning|Dags/.test(x.title || '')), pushLogg.map(x => x.title).join(' | '));
+  koll('larmen i kalendern: notisen kommer ändå', pushLogg.some(x => x.title === 'Träning med Haris i morgon'), pushLogg.map(x => x.title).join(' | '));
   await j('PUT', '/mina/installningar', { kalender: false }, ftok);
 
   // ---- sen avbokning: obetalt pass, Swish ----

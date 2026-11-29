@@ -319,7 +319,9 @@ function foraldrarPanel(d) {
 }
 // Stående tider (Haris 2026-11-26: "kan du fixa så att jag kan ha stående tider till vissa klienter?"). Bokas varje
 // vecka där tiden finns och är ledig, innan veckan öppnas för andra. Ligger på familjen (huvudklienten).
+// Varannan vecka (Haris 2026-11-29): e.veckor = 'udda' | 'jamna', efter veckonumret.
 const VARJE = ['', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
+const staendeText = e => `${e.veckor ? 'Varannan' : 'Varje'} ${VARJE[e.dag]} ${e.start}${e.veckor ? ` (${e.veckor === 'udda' ? 'udda' : 'jämna'} veckor)` : ''}`;
 function staendePanel(d) {
   const k = d.klient, h = k.huvud ? d.huvud?.klient : k;
   if (!h) return '';
@@ -328,13 +330,14 @@ function staendePanel(d) {
   const svar = st.staendeSvar?.klientId === k.id ? st.staendeSvar : null;
   return `<section class="panel" id="staende">
     <div class="section-head"><h3>Stående tider</h3><span class="small muted">${lista.length || ''}</span></div>
-    <p class="small muted" style="margin:0 0 8px">En stående tid bokas automatiskt varje vecka där tiden finns och är ledig, innan veckan öppnas för andra. Den betalas som när du bokar: paketet, potten eller Swish. Föräldern får en notis.</p>
-    ${lista.length ? `<ul class="list small">${lista.map(e => `<li class="row"><span class="grow"><b>Varje ${VARJE[e.dag]} ${esc(e.start)}</b>${fam.length > 1 ? ` · ${esc(namnFor(e.barnIds))}` : ''}${e.undantag?.length ? `<div class="muted">Avbokad vecka ${e.undantag.map(v => Number(v.split('-W')[1])).join(', ')}</div>` : ''}</span>
+    <p class="small muted" style="margin:0 0 8px">En stående tid bokas automatiskt varje vecka (eller varannan) där tiden finns och är ledig, innan veckan öppnas för andra. Den betalas som när du bokar: paketet, potten eller Swish. Föräldern får en notis.</p>
+    ${lista.length ? `<ul class="list small">${lista.map(e => `<li class="row"><span class="grow"><b>${esc(staendeText(e))}</b>${fam.length > 1 ? ` · ${esc(namnFor(e.barnIds))}` : ''}${e.undantag?.length ? `<div class="muted">Avbokad vecka ${e.undantag.map(v => Number(v.split('-W')[1])).join(', ')}</div>` : ''}</span>
       <button type="button" class="film" data-action="klient-staende-bort" data-sid="${e.id}">✕</button></li>`).join('')}</ul>` : ''}
     ${svar ? `<div class="note small" style="margin:10px 0">${svar.bokade.length ? `<b>Bokad:</b> ${svar.bokade.map(esc).join(', ')}.` : 'Inga kommande veckor med den tiden än. Den bokas när du lägger ut veckorna.'}${svar.missade.length ? `<div style="margin-top:4px"><b>Kunde inte bokas:</b> ${svar.missade.map(esc).join('; ')}.</div>` : ''}</div>` : ''}
     <form data-form="klient-staende" class="rad-form" style="margin-top:10px">
       <label>Dag <select name="dag">${VARJE.slice(1).map((n, i) => `<option value="${i + 1}">${n[0].toUpperCase() + n.slice(1)}</option>`).join('')}</select></label>
       <label>Tid <input type="time" name="start" step="300" required></label>
+      <label>Veckor <select name="veckor"><option value="">Varje vecka</option><option value="udda">Udda veckor</option><option value="jamna">Jämna veckor</option></select></label>
       <button class="btn secondary" type="submit">Lägg till stående tid</button>
     </form>
   </section>`;
@@ -677,7 +680,7 @@ async function klienterSubmitNu(kind, f, fd) {
   if (kind === 'klient-staende') {
     const k = st.vald?.klient; if (!k) return true;
     const knapp = f.querySelector('button[type=submit]'); if (knapp) knapp.disabled = true;
-    const r = await api.admin.post(`/admin/klient/${k.id}/staende`, { dag: +fd.get('dag'), start: fd.get('start') });
+    const r = await api.admin.post(`/admin/klient/${k.id}/staende`, { dag: +fd.get('dag'), start: fd.get('start'), veckor: fd.get('veckor') || '' });
     if (knapp) knapp.disabled = false;
     if (!r.ok) { toast(`Gick inte: ${r.fel}`); return true; }
     st.staendeSvar = { klientId: k.id, bokade: r.bokade || [], missade: r.missade || [] };

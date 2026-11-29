@@ -24,9 +24,11 @@ export const kalLage = () => { const s = las(); return !kalStod() ? 'saknas' : s
 const platsFor = b => (b.plats ? `${b.plats}${/göteborg/i.test(b.plats) ? '' : ', Göteborg'}` : 'Backavallen, Göteborg');
 const idag = () => new Date().toLocaleDateString('sv-SE');
 // Larmen (Carl 2026-11-24: "en notis kommer 24h innan, och att man får en notis när det är dags att åka"): 24 timmar
-// före och familjens restid före (45 min om inget annat är valt under Inställningar). Äldre appar (1.2–1.3) kan bara ha
-// ett larm, paminnMin, och får då "dags att åka".
-const RESTID = 45;
+// före och familjens restid före (60 min om inget annat är valt under Inställningar, 45 före 2026-11-29). Äldre appar
+// (1.2–1.3) kan bara ha ett larm, paminnMin, och får då "dags att åka". Sedan 2026-11-29 skickar servern notiserna även
+// när larmen ligger i kalendern (Haris vill ha dem i appen). Tillägget lägger alltid in minst ett larm, så att ta bort
+// larmen kräver ett nytt bygge.
+const RESTID = 60;
 export const kalRestid = () => { const r = +las().restid; return r >= 5 && r <= 180 ? r : RESTID; };
 export function sattRestid(n) { const r = Math.round(+n); if (!(r >= 5 && r <= 180)) return; const s = las(); if (s.restid !== r) spara({ ...s, restid: r }); }
 function handelser(bokningar) {
