@@ -359,7 +359,7 @@ function paketPanel(d) {
   const logg = (k.passLogg || []).slice().reverse();
   const rad = p => `<li class="row"><span class="grow"><b>${esc(p.namn)}</b> · <span class="pk-kvar">${p.kvar} av ${p.antal} kvar${p.bokade ? ` · ${p.bokade} bokade` : ''}</span>
     ${p.antal <= 24 ? `<div class="hal" aria-hidden="true">${Array.from({ length: p.antal }, (_, i) => `<i class="${i < p.anvanda ? 'anv' : ''}"></i>`).join('')}</div>` : ''}
-    <div class="small muted">${p.utanfor ? `${p.tidigare || 0} använda innan appen` : p.av === 'foralder' ? 'Köpt i appen' : 'Lagt på av dig'} · ${esc(fmtTid(p.kopt))}</div>
+    <div class="small muted">${p.utanfor ? `${p.tidigare || 0} körda innan appen${p.anvanda > (p.tidigare || 0) ? ` + ${p.anvanda - (p.tidigare || 0)} i appen` : ''}` : p.av === 'foralder' ? 'Köpt i appen' : 'Lagt på av dig'} · ${esc(fmtTid(p.kopt))}</div>
     <div class="betal-rad-admin">${p.utanfor ? '' : `${betalStatus({ ...p, paket: null })} <button type="button" class="film" data-action="klient-paket-betald" data-id="${p.id}" ${p.betald ? '' : 'data-betald="1"'}>${p.betald ? 'Ångra betald' : 'Markera betald'}</button> `}<button type="button" class="film" data-action="klient-paket-bort" data-id="${p.id}">Ta bort</button></div></span></li>`;
   return `
   <section class="panel ${kvar ? 'brand' : ''}" id="pass">
@@ -372,10 +372,10 @@ function paketPanel(d) {
     <h4 style="margin:0 0 4px">Pass betalda utanför appen</h4>
     <form data-form="klient-utanfor" class="rad-form">
       <label>Från början <input type="number" name="antal" min="0" max="500" step="1" value="${utanfor?.antal ?? ''}" placeholder="t.ex. 10"></label>
-      <label>Använda <input type="number" name="tidigare" min="0" step="1" value="${utanfor?.tidigare ?? ''}" placeholder="t.ex. 3"></label>
+      <label>Körda innan appen <input type="number" name="tidigare" min="0" step="1" value="${utanfor?.tidigare ?? ''}" placeholder="t.ex. 3"></label>
       <button class="btn secondary" type="submit">Spara</button>
     </form>
-    <p class="small muted" style="margin:4px 0 12px">T.ex. 10 pass som betalats kontant, varav 3 redan körda. Bokningarna i appen dras sedan från dem.</p>
+    <p class="small muted" style="margin:4px 0 12px">T.ex. 10 pass som betalats kontant, varav 3 körda innan appen. Räkna inte med pass som är bokade i appen, de dras av sig själva när de är körda.</p>
     ${lista.length ? `<ul class="list">${lista.map(rad).join('')}</ul>` : ''}
     <form data-form="klient-paket" class="lagg-paket">
       <label class="field" style="margin:12px 0 8px">Lägg på ett paket <select name="mall">${mallar.map(m => `<option value="${m.id}">${esc(m.namn)} · ${esc(kr(m.pris))}</option>`).join('')}</select></label>

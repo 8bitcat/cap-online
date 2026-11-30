@@ -10,7 +10,7 @@
 import { store } from './store.js';
 import { api, API } from './api.js';
 import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js';
-import { notisStod, pushSatt } from './notiser.js';
+import { notisStod, pushStod, pushSatt } from './notiser.js';
 import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js';
 import { blockFranMina } from './block.js';
 import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js';
@@ -168,7 +168,7 @@ export function bokaPage(v) {
   <section>
     <div class="eyebrow">Träna med Haris</div>
     <h1>Boka en tid</h1>
-    ${notisStod() && !store.notiser.push && !store.notiser.bokaNej ? `<div class="panel notis-fraga">
+    ${pushStod() && !store.notiser.push && !store.notiser.bokaNej && !(typeof Notification !== 'undefined' && !notisStod() && Notification.permission === 'denied') ? `<div class="panel notis-fraga">
       <b>🔔 Få en notis när Haris öppnar nya tider</b>
       <p class="small muted" style="margin:2px 0 10px">Då ser du direkt när det går att boka, och du får en påminnelse dagen före och när det är dags att åka.</p>
       <div class="btn-row two" style="margin:0"><button class="btn grad" data-action="boka-notis">Slå på notiser</button><button class="btn secondary" data-action="boka-notis-nej">Inte nu</button></div>

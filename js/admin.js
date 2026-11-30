@@ -15,7 +15,7 @@ import { ovfInit, ovfView, ovfAction, ovfAfterRender } from './admin-ovfragor.js
 import { lugnt } from './lugnt.js';
 import { guidePanel, guideView } from './admin-guide.js';
 import { sattR2 } from './media.js';
-import { pushAdminAv, pushSatt, notisStod } from './notiser.js';
+import { pushAdminAv, pushSatt, pushStod } from './notiser.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -245,12 +245,12 @@ function notiserPanel() {
   return `
   <section class="panel" id="notiser">
     <h3>Notiser</h3>
-    <p class="small muted" style="margin-top:0">${t ? `${t.telefoner} ${t.telefoner === 1 ? 'telefon har' : 'telefoner har'} notiser på, ${t.inloggade} ${t.inloggade === 1 ? 'kopplad' : 'kopplade'} till ett barn${t.haris ? ` och ${t.haris} till dig` : ''}.` : 'Notisservern svarar inte just nu.'} Appen frågar föräldrarna om notiser när de loggar in.</p>
+    <p class="small muted" style="margin-top:0">${t ? `${t.telefoner} ${t.telefoner === 1 ? 'telefon har' : 'telefoner har'} notiser på, ${t.inloggade} ${t.inloggade === 1 ? 'kopplad' : 'kopplade'} till ett barn${t.haris ? ` och ${t.haris} till dig` : ''}${t.webb ? `. ${t.webb} av dem är Android eller dator, i webbläsaren` : ''}.` : 'Notisservern svarar inte just nu.'} Appen frågar föräldrarna om notiser när de loggar in.</p>
     <form data-form="admin-notiser">
       ${NOTIS_VAL.map(([k, rub, txt]) => `<label class="toggle"><input type="checkbox" name="${k}" ${n.config?.[k] !== false ? 'checked' : ''}><span><b>${rub}</b><small>${txt}</small></span></label>`).join('')}
       <button class="btn secondary" type="submit" style="margin-top:8px">Spara</button>
     </form>
-    ${notisStod() ? `<p class="small" style="margin:12px 0 0">${harDenna ? '✓ Den här telefonen får dina notiser om bokningar och betalningar.' : '<button class="btn secondary block" data-action="admin-notis-denna">Få notiser om bokningar på den här telefonen</button>'}</p>` : ''}
+    ${pushStod() ? `<p class="small" style="margin:12px 0 0">${harDenna ? '✓ Den här telefonen får dina notiser om bokningar och betalningar.' : '<button class="btn secondary block" data-action="admin-notis-denna">Få notiser om bokningar på den här telefonen</button>'}</p>` : ''}
   </section>`;
 }
 

@@ -14,3 +14,6 @@ Thumbs.db
 # App Store-skärmbilder (tools/skarmbilder.js), laddas upp i App Store Connect
 docs/appstore/
 tools/.testkedja/
+
+# lokala hemligheter för wrangler dev (webbnotiser-testet)
+.dev.vars

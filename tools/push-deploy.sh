@@ -22,4 +22,7 @@ if [ "${1:-}" = "--secrets" ]; then
   [ -s /c/Users/palss/.secrets/cap-push-admin.txt ] || python -c "import secrets; print(secrets.token_hex(16))" > /c/Users/palss/.secrets/cap-push-admin.txt
   tr -d '\r\n' < /c/Users/palss/.secrets/cap-push-admin.txt | npx wrangler secret put ADMIN_HEMLIG > /dev/null && echo "ADMIN_HEMLIG satt"
 fi
+if [ "${1:-}" = "--vapid" ]; then
+  tr -d '\r\n' < /c/Users/palss/.secrets/cap-vapid.json | npx wrangler secret put VAPID_JWK > /dev/null && echo "VAPID_JWK satt"
+fi
 echo "---"; curl -s https://cap-push.8bitcat.io/ || curl -s "https://cap-push.$(npx wrangler whoami 2>/dev/null | grep -oE '[a-z0-9-]+\.workers\.dev' | head -1)/" || true; echo

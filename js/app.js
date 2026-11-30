@@ -1,6 +1,6 @@
 import { store, today, weekIndex } from './store.js';
 import { VERSION } from './version.js';
-import { notisStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js';
+import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js';
 import { loggaUt, hamtaFilmer, filmerNu } from './api.js';
 import { kr } from './swish.js';
 import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js';
@@ -188,7 +188,8 @@ function route() {
   const path = location.hash.replace(/^#/, '') || '/';
   // Carl 2026-11-16: "för att komma in krävs ett login". Föräldrar (mobilnummer) får föräldravyn, Haris (e-post)
   // adminvyn. Den som loggat in med sms-koden väljer lösenord innan något annat.
-  const oppen = /^\/(valkommen|login|k\/|app$)/.test(path);
+  // guide/android är öppen, så att Haris kan skicka länken till föräldrar med Android (2026-11-30)
+  const oppen = /^\/(valkommen|login|k\/|app$|guide\/android$)/.test(path);
   if (!oppen && !store.session && !store.admin) return go('/login');
   if (store.session?.nyttLosen && !/^\/(losen|k\/|login)/.test(path)) return go('/losen');
   if (path.startsWith('/admin') && !store.admin) return go('/login');
@@ -1123,8 +1124,8 @@ function spelarkort() {
 
 // Notiser: påminnelser och nyheter från Haris, bara i appen. Kortversion i Bibliotek och Spelarkort.
 function notisPanel() {
-  const n = store.notiser, stod = notisStod();
-  const lage = !stod ? 'Kräver appen' : n.paminn && n.push ? 'Påminnelser och nyheter på' : n.paminn ? 'Påminnelser på' : n.push ? 'Nyheter på' : 'Av';
+  const n = store.notiser, stod = notisStod() || pushStod();
+  const lage = !stod ? 'Kräver appen' : !notisStod() ? (n.push ? 'Notiser från Haris på' : 'Av') : n.paminn && n.push ? 'Påminnelser och nyheter på' : n.paminn ? 'Påminnelser på' : n.push ? 'Nyheter på' : 'Av';
   return `<section class="panel" id="notiser">
     <div class="section-head"><h3>🔔 Notiser</h3><span class="small muted">${esc(lage)}</span></div>
     <p class="small muted">Påminnelser på träningsdagarna och nyheter från Haris, även när appen är stängd.</p>
@@ -1134,10 +1135,13 @@ function notisPanel() {
 
 // Notiser (Carl 2026-11-13): appen frågar om lov efter inloggningen och kopplar telefonen till kontot. Här slår man
 // av och på, och ser det senaste Haris skickat (det sparas på kontot, så det syns även utan notiser på).
+let notiserHamtat = 0;
 function notiserPage() {
-  const n = store.notiser, p = store.profile, stod = notisStod();
+  const n = store.notiser, p = store.profile, stod = notisStod(), push = pushStod();
+  const nekad = push && !stod && typeof Notification !== 'undefined' && Notification.permission === 'denied';
   const m = minaNu(), lista = (m.klient?.notiser || []).slice().reverse();
-  if (store.session?.token && !m.hamtat) hamtaMina().then(kvar());
+  // hämta på nytt när sidan öppnas (ett tryck på Haris meddelande leder hit, då ska det synas direkt)
+  if (store.session?.token && (!m.hamtat || Date.now() - notiserHamtat > 15000)) { notiserHamtat = Date.now(); hamtaMina(true).then(kvar()); }
   store.notiser = { ...n, sett: Date.now() };
   const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getDate()} ${['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   return `
@@ -1145,23 +1149,26 @@ function notiserPage() {
   <section>
     <div class="eyebrow">Notiser</div>
     <h1>Från Haris</h1>
-    <p class="muted">${stod
+    <p class="muted">${push
       ? 'Telefonen säger till när Haris öppnar nya tider, bokar eller avbokar åt er, lägger in pass eller pengar, tar emot en betalning eller lägger upp en bedömning eller film.'
-      : 'Notiserna kommer i iPhone-appen. Här i webbläsaren ser du ändå det senaste Haris skickat.'}</p>
+      : 'Notiserna kommer i appen. Här i webbläsaren ser du ändå det senaste Haris skickat. Har du Android: lägg CAP på hemskärmen (Mer → Hur gör jag?).'}</p>
+    ${nekad ? '<p class="small">Notiserna är nekade i webbläsaren. Tryck på ⋮ → Inställningar → Webbplatsinställningar → Aviseringar och tillåt CAP.</p>' : ''}
   </section>
   <section class="panel">
-    <label class="toggle"><input type="checkbox" data-action="notis-push" ${n.push ? 'checked' : ''} ${stod ? '' : 'disabled'}><span><b>Notiser från Haris</b><small>${n.push && n.token ? (n.kopplad && store.session ? `På, för ${esc(store.session.user?.barn || p?.name || 'ert konto')}.` : 'På.') : 'Av.'}</small></span></label>
-    <label class="toggle"><input type="checkbox" data-action="notis-paminn" ${n.paminn ? 'checked' : ''} ${stod ? '' : 'disabled'}><span><b>Påminnelser om träning</b><small>${esc(paminnDagar(p?.freq).join(', '))} kl 17, utifrån ${esc(p?.freq || '2')} pass i veckan.</small></span></label>
+    <label class="toggle"><input type="checkbox" data-action="notis-push" ${n.push ? 'checked' : ''} ${push && !nekad ? '' : 'disabled'}><span><b>Notiser från Haris</b><small>${n.push && n.token ? (n.kopplad && store.session ? `På, för ${esc(store.session.user?.barn || p?.name || 'ert konto')}.` : 'På.') : 'Av.'}</small></span></label>
+    ${stod || !push ? `<label class="toggle"><input type="checkbox" data-action="notis-paminn" ${n.paminn ? 'checked' : ''} ${stod ? '' : 'disabled'}><span><b>Påminnelser om träning</b><small>${esc(paminnDagar(p?.freq).join(', '))} kl 17, utifrån ${esc(p?.freq || '2')} pass i veckan.</small></span></label>` : ''}
   </section>
   <section>
     <h2>Senaste</h2>
-    ${lista.length ? `<ul class="list notis-lista">${lista.slice(0, 40).map(x => `<li class="row"><a class="grow" href="#${esc(x.hash || '/boka')}"><b>${esc(x.title)}</b><div class="small">${esc(x.text)}</div><div class="small muted">${fmt(x.t)}</div></a></li>`).join('')}</ul>`
+    ${lista.length ? `<ul class="list notis-lista">${lista.slice(0, 40).map(x => x.typ === 'meddelande'
+      ? `<li class="row notis-meddelande"><span class="grow"><b>📣 ${esc(x.title)}</b><div>${esc(x.text)}</div><div class="small muted">Till alla från Haris · ${fmt(x.t)}</div></span></li>`
+      : `<li class="row"><a class="grow" href="#${esc(x.hash || '/boka')}"><b>${esc(x.title)}</b><div class="small">${esc(x.text)}</div><div class="small muted">${fmt(x.t)}</div></a></li>`).join('')}</ul>`
       : '<p class="small muted">Inget än. När Haris bokar åt er, lägger in pass eller öppnar nya tider syns det här.</p>'}
   </section>
   ${store.admin ? `<details class="panel"><summary><b>Testa notiserna (för Haris)</b></summary>
     <div class="btn-row two" style="margin-top:10px">
       <button class="btn secondary" data-action="notis-testa">Testnotis om 5 sekunder</button>
-      <button class="btn secondary" data-action="notis-testpush" ${stod && n.token ? '' : 'disabled'}>Testpush till telefonen</button>
+      <button class="btn secondary" data-action="notis-testpush" ${push && n.token ? '' : 'disabled'}>Testpush till telefonen</button>
     </div>
   </details>` : ''}`;
 }
@@ -1883,7 +1890,7 @@ async function boot() {
   document.addEventListener('cap:push', e => { const n = e.detail || {}; toast(`${n.title ? n.title + ': ' : ''}${n.body || ''}`); veckorGlom(); adminUppdatera({ igen: 10 }); const om = kvar(); hamtaMina(true).then(om); });
   window.addEventListener('hashchange', route);
   route();
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai$/.test(location.hostname)) {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) && !/claude\.ai$/.test(location.hostname)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }

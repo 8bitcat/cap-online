@@ -208,7 +208,8 @@ function smsLogga(env, k, kod, f = null) {
 const giltigKod = k => (k.kod?.kod && !k.kod.forbrukad ? k.kod.kod : null);
 // var föräldern loggade in senast: i appen eller i webbläsaren
 const kallaAv = d => (d?.kalla === 'app' ? 'app' : 'webb');
-function inloggad(k, kalla) { k.senast = nu(); k.inloggad = { ...(k.inloggad || {}), [kalla]: nu() }; if (k.status === 'ny') k.status = 'aktiv'; k.vilLank = null; }
+// sant första gången kontot loggar in (Carl 2026-11-26: "Notis ska komma när ny kund", Haris får en notis)
+function inloggad(k, kalla) { const forsta = k.status === 'ny'; k.senast = nu(); k.inloggad = { ...(k.inloggad || {}), [kalla]: nu() }; if (forsta) k.status = 'aktiv'; k.vilLank = null; return forsta; }
 
 // Sidan bakom inloggningslänken när den öppnas i Safari: knappen öppnar appen (caponline://k/KOD).
 // När appen har Associated Domains öppnar iOS appen direkt och sidan syns aldrig.
@@ -901,6 +902,7 @@ export default {
     const tillKlient = (k, typ, title, text, hash = '') => { if (!k) return; noteraKlient(k, typ, title, text, hash); bakgrund(pushTyp(env, typ, { title, text, hash, till: [k.huvud || k.id] })); };
     const tillHaris = (title, text, hash = '/admin/tider') => bakgrund(pushTyp(env, 'haris', { title, text, hash, admin: true }));
     const barnNamn = (k, u) => [k?.barn || u?.barn, k?.efternamn].filter(Boolean).join(' ') || k?.foralder || u?.namn || 'En förälder';
+    const nyKund = k => tillHaris('Ny kund i appen', `${barnNamn(k)}${k.barn && k.foralder ? ` (${k.foralder})` : ''} har loggat in för första gången.`, `/admin/klient/${k.id}`);
     // Stående tider (Haris 2026-11-26: "kan du fixa så att jag kan ha stående tider till vissa klienter?"). En stående
     // tid ligger på familjens huvudklient: fk.staende = [{id, dag, start, barnIds, fran, undantag: [vecka]}]. Den bokas
     // i varje kommande vecka där tiden finns och är ledig: när Haris lägger ut eller ändrar en vecka (innan den öppnas
@@ -1013,7 +1015,7 @@ export default {
       const k = await hamtaKlient(env, await env.DB.get(`tel:${tel}`));
       if (!k) return fel('numret finns inte hos Haris längre', 404);
       const f = foralderAv(k, tel);
-      if (f) { f.senast = nu(); f.inloggad = { ...(f.inloggad || {}), [kallaAv(d)]: nu() }; } else inloggad(k, kallaAv(d));
+      if (f) { f.senast = nu(); f.inloggad = { ...(f.inloggad || {}), [kallaAv(d)]: nu() }; } else if (inloggad(k, kallaAv(d))) nyKund(k);
       await sparaKlient(env, k);
       return svar({ ok: true, token: await nySession(env, k.id, f?.id), user: userFor(k, f) });
     }
@@ -1030,7 +1032,7 @@ export default {
         if (kl.foralder && !f) return fel('inbjudan gäller inte längre. Be om en ny.', 404);
         // länken fungerar flera gånger (först i Safari, sedan i appen) tills Haris skapar en ny
         if (f) { if (!f.kod?.anvand && f.kod) f.kod.anvand = nu(); f.senast = nu(); f.inloggad = { ...(f.inloggad || {}), [kallaAv(d)]: nu() }; }
-        else { if (k.kod?.kod === kod && !k.kod.anvand) k.kod.anvand = nu(); inloggad(k, kallaAv(d)); }
+        else { if (k.kod?.kod === kod && !k.kod.anvand) k.kod.anvand = nu(); if (inloggad(k, kallaAv(d))) nyKund(k); }
         await sparaKlient(env, k);
         return svar({ ok: true, token: await nySession(env, k.id, f?.id), user: userFor(k, f), nyttLosen: true });
       }
@@ -1082,7 +1084,7 @@ export default {
       if (!k) return fel('numret finns inte hos Haris än. Be honom lägga in er.', 404);
       // den andra föräldern på kontot loggar in med sitt eget nummer, sin kod och sitt lösenord
       const fo = foralderAv(k, tel);
-      const markera = () => { if (fo) { fo.senast = nu(); fo.inloggad = { ...(fo.inloggad || {}), [kallaAv(d)]: nu() }; } else inloggad(k, kallaAv(d)); };
+      const markera = () => { if (fo) { fo.senast = nu(); fo.inloggad = { ...(fo.inloggad || {}), [kallaAv(d)]: nu() }; } else if (inloggad(k, kallaAv(d))) nyKund(k); };
       // koden ur sms:et loggar in, och då väljer man ett lösenord direkt
       const kod = fo ? giltigKodF(fo) : giltigKod(k), skrivet = losen.toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (kod && skrivet === kod) {
@@ -1267,6 +1269,11 @@ export default {
       const planer = (await hamtaAlla(env, 'plan:')).filter(x => famIds.includes(x.uid) && x.delad).sort((a, b) => b.datum.localeCompare(a.datum));
       const klient = kRad ? publikKlient(kRad) : null;
       if (klient && fam.length > 1) klient.notiser = fam.flatMap(x => x.notiser || []).sort((a, b) => a.t.localeCompare(b.t)).slice(-60);
+      // Haris meddelanden till alla, de som kom efter att familjen lades in
+      if (klient) {
+        const med = ((await env.DB.get('meddelanden', 'json')) || []).filter(x => !kRad.skapad || x.t >= kRad.skapad);
+        if (med.length) klient.notiser = [...(klient.notiser || []), ...med].sort((a, b) => a.t.localeCompare(b.t)).slice(-60);
+      }
       const bedomningar = user.klientId ? ((await env.DB.get(`bed:${user.klientId}`, 'json')) || []) : [];
       const media = user.klientId ? ((await env.DB.get(`med:${user.klientId}`, 'json')) || []).filter(m => m.delad) : [];
       const familjData = fam.length > 1 ? await Promise.all(fam.map(async x => {
@@ -1387,7 +1394,7 @@ export default {
       const d = await json(); if (!d) return fel('trasig JSON');
       const token = String(d.token || '').toLowerCase();
       if (!/^[0-9a-f]{64,200}$/.test(token)) return fel('ogiltig pushkod');
-      const r = d.av ? await pushServer(env, '/avregistrera', { token }) : await pushServer(env, '/registrera', { token, namn: user.barn || '', kid: user.klientId || null });
+      const r = d.av ? await pushServer(env, '/avregistrera', { token }) : await pushServer(env, '/registrera', { token, namn: user.barn || '', kid: user.klientId || null, ...(d.webb ? { webb: d.webb } : {}) });
       return svar({ ok: r.ok, fel: r.fel || undefined });
     }
 
@@ -2363,13 +2370,20 @@ export default {
         const d = await json(); if (!d) return fel('trasig JSON');
         const token = String(d.token || '').toLowerCase();
         if (!/^[0-9a-f]{64,200}$/.test(token)) return fel('ogiltig pushkod');
-        const r = await pushServer(env, '/registrera', { token, admin: !d.av });
+        const r = await pushServer(env, '/registrera', { token, admin: !d.av, ...(d.webb ? { webb: d.webb } : {}) });
         return svar({ ok: r.ok, fel: r.fel || undefined });
       }
+      // Meddelande till alla (Haris 2026-11-30: "Skickade ut meddelande till alla idag men när man klickar på det kommer
+      // man inte fram till något"). Meddelandet sparas i KV meddelanden (de 30 senaste) och syns bland notiserna under
+      // Mer → Notiser, dit ett tryck på notisen leder. Bara föräldrarnas telefoner, inte Haris egna.
       if (p === '/admin/notis' && req.method === 'POST') {
         const d = await json(); if (!d) return fel('trasig JSON');
-        const r = await fetch(`${env.PUSH_BASE}/skicka`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hemlig: env.PUSH_HEMLIG, text: ren(d.text, 180), title: ren(d.title, 40) || 'CAP' }) });
-        return svar(await r.json().catch(() => ({ ok: false, fel: 'pushservern svarade konstigt' })), r.status);
+        const title = ren(d.title, 40) || 'CAP', text = ren(d.text, 180);
+        if (!text) return fel('skriv en text');
+        const n = { id: slump(8, SMA), t: nu(), typ: 'meddelande', title, text, hash: '/notiser' };
+        await env.DB.put('meddelanden', JSON.stringify([...((await env.DB.get('meddelanden', 'json')) || []), n].slice(-30)));
+        const r = await pushServer(env, '/skicka', { title, text, hash: n.hash, foraldrar: true });
+        return svar({ ok: true, skickade: r.skickade, push: r.ok, meddelande: n });
       }
       return fel('okänd adminadress', 404);
     }

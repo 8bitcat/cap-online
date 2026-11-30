@@ -10,6 +10,9 @@ routes = [{ pattern = "cap-push.8bitcat.io", custom_domain = true }]
 TEAM_ID = "GYTVJ3CTBJ"                      # Apple Developer Team ID (8bitcat)
 TOPIC = "se.completeathletic.caponline"     # appens bundle-id
 APNS_KEY_ID = "LSUKCX663J"                  # APNs-nyckelns Key ID (teamnyckel, prod + sandbox)
+# Webbnotiser (Android, 2026-11-30): publika VAPID-nyckeln, samma som i js/notiser.js. Den privata är hemligheten
+# VAPID_JWK (från .secrets/cap-vapid.json, sätts av tools/push-deploy.sh --vapid).
+VAPID_PUBLIC = "BFxn5KNvzQIxvwuFWjuwnFAOcfk_qkEdgdorjagdMGImCL0h_pxQv55upznCPUbY1gFlxWa_Te7ANaPXIKWEPSc"
 
 [[kv_namespaces]]
 binding = "CAP"

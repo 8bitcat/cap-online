@@ -105,6 +105,25 @@ const FORALDER = [
       '<b>Ta bort en förälder</b> med ✕ vid namnet under Föräldrar på kontot.',
     ],
   },
+  // Haris 2026-11-30: "hur gör vi med android telefoner som vill ha notiser?" CAP finns inte i Google Play, men
+  // webbappen läggs på startskärmen och får notiser via Chrome. Bilderna a1–a3 visar Chromes meny ritad ovanpå
+  // CAP (Chrome går inte att ta skärmbild av), a4 är den riktiga sidan Notiser. Öppen utan inloggning: #/guide/android.
+  {
+    id: 'android', ikon: '🤖', titel: 'Android: CAP på hemskärmen', kort: 'Appen och notiserna på en Android-telefon.',
+    intro: 'CAP finns inte i Google Play, men på en Android-telefon lägger du den på startskärmen från Chrome. Då öppnas den som en app, och du får notiser från Haris precis som på iPhone.',
+    steg: [
+      { rubrik: 'Öppna CAP i Chrome', text: 'Öppna länken i sms:et från Haris i <b>Chrome</b> och logga in. Tryck sedan på <b>⋮</b> uppe till höger.', bild: 'a1-chrome.jpg', alt: 'CAP öppet i Chrome, med de tre prickarna uppe till höger markerade' },
+      { rubrik: 'Lägg till på startskärmen', text: 'Välj <b>Lägg till på startskärmen</b>. Står det <b>Installera app</b> väljer du den.', bild: 'a2-meny.jpg', alt: 'Chromes meny med Lägg till på startskärmen markerad' },
+      { rubrik: 'Installera', text: 'Tryck <b>Installera</b>. CAP hamnar på startskärmen bland dina andra appar. Öppna CAP därifrån, du är redan inloggad.', bild: 'a3-installera.jpg', alt: 'Rutan Installera app med CAP och knappen Installera markerad' },
+      { rubrik: 'Slå på notiserna', text: 'I CAP trycker du <b>Mer</b> och sedan <b>Notiser</b>. Slå på <b>Notiser från Haris</b> och tryck <b>Tillåt</b> när telefonen frågar.', bild: 'a4-notiser.jpg', alt: 'Sidan Notiser med Notiser från Haris och telefonens fråga med Tillåt markerad' },
+    ],
+    bra: [
+      '<b>Notiserna:</b> 24 timmar och en timme före varje pass, när Haris öppnar nya tider, när han bokar åt er och när han skickar ett meddelande till alla.',
+      '<b>Samsung Internet:</b> tryck ≡ → Lägg till sida i → Startskärm. Notiserna fungerar bäst om du använder Chrome.',
+      '<b>Tryckte du Blockera?</b> Håll fingret på CAP-ikonen, tryck Appinfo → Aviseringar och slå på dem.',
+      '<b>Påminnelserna om att träna själva</b> på träningsdagarna finns bara i iPhone-appen än så länge.',
+    ],
+  },
 ];
 
 // vem: 'haris' (Admin → Mer) eller 'foralder' (Mer)

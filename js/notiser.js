@@ -1,13 +1,51 @@
 // Notiser (Carl 2026-10-21): påminnelser om träningsdagar (lokala notiser) och nyheter från Haris
-// (push via server/cap-push). Fungerar bara i iOS-appen, där Capacitor finns; på webben visas det inte.
+// (push via server/cap-push). Påminnelserna på telefonen finns bara i iOS-appen. Notiserna från Haris finns också på
+// webben sedan 2026-11-30 (Web Push, för Android), se webP nedan.
 import { store } from './store.js';
 import { api } from './api.js';
 
 const SERVER = 'https://cap-push.8bitcat.io';
 const cap = () => { try { const C = window.Capacitor; return C?.isNativePlatform?.() ? C : null; } catch { return null; } };
-const pushP = () => cap()?.Plugins?.PushNotifications || null;
 const localP = () => cap()?.Plugins?.LocalNotifications || null;
+
+// Webbnotiser (Haris 2026-11-30: "hur gör vi med android telefoner som vill ha notiser?"). På webben (Android i Chrome)
+// låtsas webP vara Capacitors PushNotifications: prenumerationen hos webbläsaren blir "pushkoden" (sha256 av adressen),
+// och sw.js visar notisen och öppnar rätt sida vid tryck. Nyckeln är den publika VAPID-nyckeln i server/cap-push.
+const VAPID = 'BFxn5KNvzQIxvwuFWjuwnFAOcfk_qkEdgdorjagdMGImCL0h_pxQv55upznCPUbY1gFlxWa_Te7ANaPXIKWEPSc';
+const webbOk = () => { try { return !cap() && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !/claude\.ai$/.test(location.hostname); } catch { return false; } };
+const lagUt = { registration: [], registrationError: [], pushNotificationReceived: [], pushNotificationActionPerformed: [] };
+let webbSub = null;
+const tillPerm = p => ({ receive: p === 'default' ? 'prompt' : p });
+const b64Bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const webP = {
+  async checkPermissions() { return tillPerm(Notification.permission); },
+  async requestPermissions() { return tillPerm(await Notification.requestPermission()); },
+  async register() {
+    try {
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, nej) => setTimeout(() => nej(new Error('ingen service worker')), 10000))]);
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Bytes(VAPID) });
+      const j = sub.toJSON();
+      webbSub = { endpoint: j.endpoint, keys: j.keys };
+      const value = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(j.endpoint)))].map(b => b.toString(16).padStart(2, '0')).join('');
+      lagUt.registration.forEach(f => f({ value }));
+    } catch (e) { console.warn('webbnotiser:', e?.message || e); lagUt.registrationError.forEach(f => f(e)); throw e; }
+  },
+  async addListener(namn, f) { (lagUt[namn] ||= []).push(f); return { remove() {} }; },
+};
+const pushP = () => cap()?.Plugins?.PushNotifications || (webbOk() ? webP : null);
+export const arWebb = () => !cap() && !!pushP();
+// fullt stöd (push + påminnelser på telefonen) finns bara i iPhone-appen; push finns också på webben (Android)
 export const notisStod = () => !!(pushP() && localP());
+export const pushStod = () => !!pushP();
+// sw.js skickar notisen hit när sidan är öppen, och sidan att öppna när någon tryckt på en notis
+if (typeof navigator !== 'undefined' && navigator.serviceWorker && !cap()) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    const d = e.data || {};
+    if (d.typ === 'push') lagUt.pushNotificationReceived.forEach(f => f({ title: d.title, body: d.body, data: { hash: d.hash } }));
+    if (d.typ === 'oppna') lagUt.pushNotificationActionPerformed.forEach(f => f({ notification: { data: { hash: d.hash } } }));
+  });
+}
 
 // Capacitor räknar veckodagar med 1 = söndag … 7 = lördag
 const DAGAR = { '1': [4], '2': [3, 5], '3+': [2, 4, 6] };
@@ -49,9 +87,10 @@ export async function paminnSatt(on) {
 const kontoNyckel = () => `${store.session?.user?.uid || ''}|${store.admin ? 'h' : ''}`;
 async function registrera(value) {
   const tok = store.session?.token;
-  let r = tok ? await api.post('/mina/push', { token: value }, tok) : null;
-  if (!r?.ok) r = await post('/registrera', { token: value, namn: store.profile?.name || '' });
-  if (store.admin) await api.post('/admin/push', { token: value }, store.admin);
+  const webb = arWebb() && webbSub ? { webb: webbSub } : {};
+  let r = tok ? await api.post('/mina/push', { token: value, ...webb }, tok) : null;
+  if (!r?.ok) r = await post('/registrera', { token: value, namn: store.profile?.name || '', ...webb });
+  if (store.admin) await api.post('/admin/push', { token: value, ...webb }, store.admin);
   store.notiser = { ...store.notiser, push: !!r?.ok, token: r?.ok ? value : null, kopplad: r?.ok ? kontoNyckel() : null, regT: Date.now() };
   document.dispatchEvent(new CustomEvent('cap:notiser', { detail: { ok: !!r?.ok } }));
 }
@@ -101,7 +140,8 @@ export async function pushAuto() {
   try {
     let perm = await P.checkPermissions();
     if (perm.receive !== 'granted') {
-      if (perm.receive === 'denied' || n.fragat) return;
+      // webbläsaren frågar bara när föräldern själv trycker (annars tystar Chrome frågan för gott)
+      if (perm.receive === 'denied' || n.fragat || arWebb()) return;
       store.notiser = { ...store.notiser, fragat: true };
       perm = await P.requestPermissions();
       if (perm.receive !== 'granted') return;

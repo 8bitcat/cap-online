@@ -3,7 +3,7 @@
 // En nekad tillåtelse kan bara ändras i iPhonens Inställningar; knappen Öppna Inställningar går dit (app-settings:).
 import { store } from './store.js';
 import { api, API } from './api.js';
-import { notisStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js';
+import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js';
 import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js';
 import { minaNu, hamtaMina } from './boka.js';
 
@@ -146,7 +146,13 @@ export function installningarPage() {
 
   // notiser
   let notisRad;
-  if (!ios()) notisRad = rad('🔔', 'Notiser', 'Notiserna kommer i iPhone-appen CAP.', '', '');
+  // webben (Android i Chrome, 2026-11-30): notiserna från Haris kommer via webbläsaren
+  if (!ios() && pushStod()) {
+    const nekad = Notification.permission === 'denied';
+    notisRad = rad('🔔', 'Notiser', nekad ? 'Nekat i webbläsaren. Tryck på ⋮ → Inställningar → Webbplatsinställningar → Aviseringar och tillåt CAP.'
+      : n.push ? 'Telefonen får påminnelser före passen, nya tider och besked från Haris.' : 'Av. Slå på för att få påminnelser före passen och nya tider.', nekad ? chip('denied') : '',
+    nekad ? '' : `<button class="film" data-action="inst-push" data-pa="${n.push ? '0' : '1'}">${n.push ? 'Stäng av' : 'Slå på'}</button>`);
+  } else if (!ios()) notisRad = rad('🔔', 'Notiser', 'Notiserna kommer i appen CAP. På Android: lägg CAP på hemskärmen, se Mer → Hur gör jag?', '', '');
   else if (t.notiser === 'denied') notisRad = rad('🔔', 'Notiser', 'Påminnelser före passen, nya tider och besked från Haris. Nekat på telefonen: slå på under Inställningar → CAP → Notiser.', chip('denied'), OPPNA);
   else notisRad = rad('🔔', 'Notiser', n.push ? 'Telefonen får påminnelser före passen, nya tider och besked från Haris.' : 'Av. Slå på för att få påminnelser före passen och nya tider.', chip(t.notiser),
     `<button class="film" data-action="inst-push" data-pa="${n.push ? '0' : '1'}">${n.push ? 'Stäng av' : 'Slå på'}</button>`);
@@ -277,7 +283,7 @@ export async function installningarAction(action, el) {
   }
   if (action === 'inst-push') {
     const r = await pushSatt(el.dataset.pa === '1');
-    toast(r.ok ? (el.dataset.pa === '1' ? 'Notiserna slås på…' : 'Notiserna är av') : r.fel === 'nekad' ? 'Nekat på telefonen. Tryck Öppna Inställningar.' : `Gick inte: ${r.fel}`);
+    toast(r.ok ? (el.dataset.pa === '1' ? 'Notiserna slås på…' : 'Notiserna är av') : r.fel === 'nekad' ? (ios() ? 'Nekat på telefonen. Tryck Öppna Inställningar.' : 'Nekat i webbläsaren. Tillåt aviseringar för CAP.') : `Gick inte: ${r.fel}`);
     setTimeout(om, 1500); return true;
   }
   if (action === 'inst-kal') {
