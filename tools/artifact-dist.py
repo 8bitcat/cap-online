@@ -56,7 +56,8 @@ def build(out, pages=False, stamp=None):
     for d in ("css", "js", "data"):
         shutil.copytree(ROOT / d, out / d)
     (out / "assets" / "posters").mkdir(parents=True)
-    for name in ("cap-logo.png", "cap-ball-270.png", "hero-gym.jpg"):
+    # icon-192/512: Chrome kräver dem för att CAP ska gå att installera på Android (2026-11-30)
+    for name in ("cap-logo.png", "cap-ball-270.png", "hero-gym.jpg", "icon-192.png", "icon-512.png"):
         shutil.copy(ROOT / "assets" / name, out / "assets" / name)
     for p in (ROOT / "assets" / "posters").glob("*.jpg"):
         shutil.copy(p, out / "assets" / "posters" / p.name)
