@@ -110,7 +110,11 @@ fungerar utan inloggning, på mobil och dator. Publicera om efter ändringar:
 
 ```powershell
 python tools\deploy-pages.py     # bygger och force-pushar branchen gh-pages
+python tools\deploy-webbhotell.py  # samma bygge till https://app.completeathletic.se/ (Android)
 ```
+
+`release.py` kör båda. iPhone-appen laddar github.io-adressen, och Android-föräldrar
+installerar från app.completeathletic.se.
 
 Repot: <https://github.com/8bitcat/cap-online> (publikt, krav för Pages på
 gratiskontot). De små filmerna följer med sidan.

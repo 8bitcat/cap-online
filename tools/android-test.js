@@ -46,11 +46,11 @@ const CHROME_CSS = `
 .x-fraga .rad{display:block;margin-top:10px;padding:12px;border-radius:22px;background:#d3e3fd;color:#041e49;font-weight:500}
 .x-ram{outline:4px solid #ffd166 !important;outline-offset:3px;border-radius:12px}
 #toast{display:none!important}`;
-const BAR = '<div class="x-bar"><span style="font-size:20px">⌂</span><div class="x-url"><i>ⓘ</i>8bitcat.github.io/cap-online</div><span class="x-tab">1</span><span class="x-prick" id="x-prick">⋮</span></div>';
+const BAR = '<div class="x-bar"><span style="font-size:20px">⌂</span><div class="x-url"><i>ⓘ</i>app.completeathletic.se</div><span class="x-tab">1</span><span class="x-prick" id="x-prick">⋮</span></div>';
 const MENY = `<div class="x-meny"><div class="ik"><span>→</span><span>☆</span><span>⤓</span><span>ⓘ</span><span>⟳</span></div>
   ${['Ny flik', 'Ny inkognitoflik', 'Historik', 'Nedladdningar', 'Bokmärken', 'Senaste flikarna', 'Dela…', 'Hitta på sidan', 'Översätt…'].map(t => `<div class="r">${t}</div>`).join('')}
   <div class="r x-ram" style="background:#e8f0fe;font-weight:500">Lägg till på startskärmen</div><div class="r">Webbplats för datorer</div><div class="r">Inställningar</div></div>`;
-const DIALOG = `<div class="x-dim"></div><div class="x-dialog"><h4>Installera app</h4><div class="x-app"><img src="assets/icon-192.png" alt=""><div><b>CAP</b><small>8bitcat.github.io</small></div></div>
+const DIALOG = `<div class="x-dim"></div><div class="x-dialog"><h4>Installera app</h4><div class="x-app"><img src="assets/icon-192.png" alt=""><div><b>CAP</b><small>app.completeathletic.se</small></div></div>
   <div class="x-knappar"><span>Avbryt</span><span class="fylld x-ram">Installera</span></div></div>`;
 const FRAGA = `<div class="x-dim"></div><div class="x-dialog x-fraga"><div class="klocka">🔔</div><h4 style="font-size:19px">Vill du tillåta att <b>CAP</b> skickar aviseringar till dig?</h4>
   <span class="rad x-ram">Tillåt</span><span class="rad" style="background:none;color:#0b57d0">Tillåt inte</span></div>`;

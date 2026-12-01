@@ -3,6 +3,16 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-01 – webbappen på app.completeathletic.se (Android)
+
+- **Varför** (Carl: "här ska vi lägga webappen så androidanvändare kan ha den"): CAP finns inte i Google Play, så Android-föräldrar installerar webbappen från Chrome. Den ska ligga på CAP:s egen adress, inte på 8bitcat.github.io.
+- **Var:** Serverdrift (LiteSpeed), FTP-kontot landar i subdomänens webbmapp. Inloggningen ligger i `.secrets/cap-serverdrift.txt`.
+- **Hur:** `tools/deploy-webbhotell.py` laddar upp samma bygge som GitHub Pages via FTPS. Den laddar bara upp ändrade filer och lägger sidan och service workern sist. Den skriver också `.htaccess`, som tvingar https och sätter no-cache på sidan.
+- **Vid varje släpp:** `release.py` kör den direkt efter GitHub Pages, så båda adresserna har samma version.
+- **Länkarna:** `APP_BASE` i cap-api pekar på app.completeathletic.se. Inloggningslänkar som öppnas utanför iPhone, «Fortsätt i webbläsaren» och `/app` på Android hamnar där.
+- **iPhone-appen** laddar fortfarande 8bitcat.github.io/cap-online. Byter vi adress där loggas alla iPhone-användare ut, så den ligger kvar **(antagande)**.
+- **Samma app på två adresser:** inloggning, installation och webbnotiser följer adressen. Den som installerat från github.io måste installera från den nya adressen och slå på notiserna igen.
+
 ## 2026-11-24 – påminnelser 24 h + dags att åka, sen avbokning, syskon, zoom, Haris ser bokningar direkt
 
 - **Påminnelser** (Carl: "en notis kommer 24h innan, och att man får en notis när det är dags att åka"):

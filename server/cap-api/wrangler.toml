@@ -11,7 +11,9 @@ workers_dev = true
 routes = [{ pattern = "cap-api.8bitcat.io", custom_domain = true }, { pattern = "cap.8bitcat.io", custom_domain = true }]
 
 [vars]
-APP_BASE = "https://8bitcat.github.io/cap-online/"
+# webbappen i webbläsaren (Android, dator): CAP:s egen adress sedan 2026-12-01. iPhone-appen laddar fortfarande
+# 8bitcat.github.io/cap-online (app/capacitor.config.json). Båda adresserna får samma version vid varje släpp.
+APP_BASE = "https://app.completeathletic.se/"
 PUSH_BASE = "https://cap-push.8bitcat.io"
 # sms: avsändare, tak per dygn och länken till appen (tom tills TestFlight-länken eller App Store finns)
 # korta länkar i sms:en (/k/KOD loggar in i appen, /app hämtar den) och appens id för universella länkar

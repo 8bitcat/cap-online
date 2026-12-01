@@ -112,7 +112,7 @@ const FORALDER = [
     id: 'android', ikon: '🤖', titel: 'Android: CAP på hemskärmen', kort: 'Appen och notiserna på en Android-telefon.',
     intro: 'CAP finns inte i Google Play, men på en Android-telefon lägger du den på startskärmen från Chrome. Då öppnas den som en app, och du får notiser från Haris precis som på iPhone.',
     steg: [
-      { rubrik: 'Öppna CAP i Chrome', text: 'Öppna länken i sms:et från Haris i <b>Chrome</b> och logga in. Tryck sedan på <b>⋮</b> uppe till höger.', bild: 'a1-chrome.jpg', alt: 'CAP öppet i Chrome, med de tre prickarna uppe till höger markerade' },
+      { rubrik: 'Öppna CAP i Chrome', text: 'Öppna länken i sms:et från Haris i <b>Chrome</b>, eller gå till <b>app.completeathletic.se</b>, och logga in. Tryck sedan på <b>⋮</b> uppe till höger.', bild: 'a1-chrome.jpg', alt: 'CAP öppet i Chrome, med de tre prickarna uppe till höger markerade' },
       { rubrik: 'Lägg till på startskärmen', text: 'Välj <b>Lägg till på startskärmen</b>. Står det <b>Installera app</b> väljer du den.', bild: 'a2-meny.jpg', alt: 'Chromes meny med Lägg till på startskärmen markerad' },
       { rubrik: 'Installera', text: 'Tryck <b>Installera</b>. CAP hamnar på startskärmen bland dina andra appar. Öppna CAP därifrån, du är redan inloggad.', bild: 'a3-installera.jpg', alt: 'Rutan Installera app med CAP och knappen Installera markerad' },
       { rubrik: 'Slå på notiserna', text: 'I CAP trycker du <b>Mer</b> och sedan <b>Notiser</b>. Slå på <b>Notiser från Haris</b> och tryck <b>Tillåt</b> när telefonen frågar.', bild: 'a4-notiser.jpg', alt: 'Sidan Notiser med Notiser från Haris och telefonens fråga med Tillåt markerad' },
