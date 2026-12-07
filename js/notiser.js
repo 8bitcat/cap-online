@@ -165,6 +165,8 @@ export async function pushLyssna() {
     await P.addListener('pushNotificationActionPerformed', a => {
       const h = a?.notification?.data?.hash;
       if (typeof h === 'string' && /^\/[\w/-]{1,60}$/.test(h)) location.hash = h;
+      // ett tryck på notisen räknas som läst (klockan och siffran på appikonen, Carl 2026-12-07)
+      document.dispatchEvent(new CustomEvent('cap:notisoppnad'));
     });
   } catch { /* ok */ }
 }

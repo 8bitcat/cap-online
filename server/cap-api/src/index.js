@@ -22,6 +22,7 @@
 //   GET  /mina            Bearer                    → {klient, bokningar, planer, bedomningar, media, betalning, paket}
 //   POST /mina/paket {mall} · /mina/paket/swishad {id, angra} · /mina/paket/angra {id}   paket på barnet (klippkort)
 //   POST /mina/push {token, av}  Bearer               telefonens pushkod kopplas till kontot (notiser till rätt förälder)
+//   POST /mina/notiser/sett {t}  Bearer               notiserna till och med t är lästa (klockan, siffran på appikonen)
 //   PUT  /mina/installningar {paminnelse}  Bearer       förälderns inställningar (klient.installningar)
 //   POST /mina/radera {pushToken} Bearer              radera mitt konto (App Store 5.1.1(v)); Haris får en notis
 //   /veckor och /mina skickar med pott {saldo, ledigt, bokat, passKvar, pris, bokade, historik} när barnet har en pott
@@ -254,6 +255,7 @@ function renKlient(d, gammal = {}) {
     status: ['ny', 'aktiv', 'paus'].includes(d.status) ? d.status : (gammal.status || 'ny'),
     pin: gammal.pin || null, kod: gammal.kod || null, vilLank: gammal.vilLank || null, smsLogg: gammal.smsLogg || [], inloggad: gammal.inloggad || {}, paket: gammal.paket || [], pris: gammal.pris ?? null, passLogg: gammal.passLogg || [], pott: gammal.pott || [], notiser: gammal.notiser || [],
     huvud: gammal.huvud || null, syskon: gammal.syskon || [], installningar: gammal.installningar || {}, kop: gammal.kop || [],
+    notisSett: gammal.notisSett || null,
   };
 }
 // ---------- syskon (Haris 2026-11-22: "en klient som lämnar sina tvillingar till mig") ----------
@@ -623,6 +625,41 @@ function noteraKlient(k, typ, title, text, hash = '') {
   k.notiser = [...(k.notiser || []), n].slice(-60);
   return n;
 }
+// ---------- olästa notiser (Carl 2026-12-07: "klockan ska visa ett nummer med alla notiser, en röd badge på appen om
+// man har olästa notiser") ----------
+// Familjen har en tidpunkt notisSett på huvudklienten: allt efter den är oläst. Den flyttas fram när föräldern öppnar
+// klockan, sidan Notiser, en notis eller trycker på en notis i telefonen (POST /mina/notiser/sett). Varje push får
+// familjens antal olästa som badge (cap-push sätter siffran på appikonen), och när föräldern läst går en tyst
+// push med 0. Familjer som aldrig öppnat klockan räknar från OLAST_FRAN, så att gamla notiser inte blir olästa.
+const OLAST_FRAN = '2026-12-07T00:00:00.000Z';
+const familjId = k => k.huvud || k.id;
+const meddelandenFor = (med, k) => med.filter(x => !k?.skapad || x.t >= k.skapad);
+// {klientId: antal olästa} för alla klienter (syskon får familjens antal). andrade = klienter som ändrats i minnet
+// men inte sparats än. cache delas inom en förfrågan, så att flera notiser i rad inte läser alla klienter varje gång.
+async function olastaKarta(env, andrade = [], cache = {}) {
+  cache.klienter ||= hamtaKlienter(env);
+  cache.med ||= env.DB.get('meddelanden', 'json').then(x => x || []);
+  const [alla, med] = await Promise.all([cache.klienter, cache.med]);
+  const ny = new Map(andrade.filter(Boolean).map(k => [k.id, k]));
+  const fam = {};
+  for (const k of alla.map(x => ny.get(x.id) || x)) (fam[familjId(k)] ||= []).push(k);
+  for (const k of ny.values()) if (!alla.some(x => x.id === k.id)) (fam[familjId(k)] ||= []).push(k);
+  const ut = {};
+  for (const [h, lista] of Object.entries(fam)) {
+    const hk = lista.find(x => x.id === h) || lista[0];
+    const sett = hk.notisSett || OLAST_FRAN;
+    const n = lista.flatMap(x => x.notiser || []).filter(x => x.t > sett).length + meddelandenFor(med, hk).filter(x => x.t > sett).length;
+    for (const x of lista) ut[x.id] = Math.min(n, 99);
+  }
+  return ut;
+}
+// meddelanden och nya tider till alla familjer sparas i KV meddelanden (de 30 senaste) och syns bland notiserna
+async function sparaAllmanNotis(env, typ, title, text, hash) {
+  const id = slump(8, SMA);
+  const n = { id, t: nu(), typ, title: ren(title, 40), text: ren(text, 180), hash: typeof hash === 'function' ? hash(id) : hash };
+  await env.DB.put('meddelanden', JSON.stringify([...((await env.DB.get('meddelanden', 'json')) || []), n].slice(-30)));
+  return n;
+}
 
 // ---------- påminnelse inför passet (Khaleds mamma via Haris 2026-11-22: "kan man få notis inför träningspassen?") ----------
 // Carl 2026-11-24: "en notis kommer 24h innan, och att man får en notis när det är dags att åka". Två påminnelser:
@@ -648,7 +685,7 @@ function paminnNar(v, s, restid = RESTID) {
 async function paminnelser(env, nuL = lokal()) {
   if ((await hamtaNotisCfg(env)).paminnelse === false) return { skickade: 0, av: true };
   const nuV = veckaAv(new Date(Date.parse(`${nuL.slice(0, 10)}T12:00:00Z`)));
-  const ut = [];
+  const ut = [], cache = {};
   for (const v of [nuV, veckaPlus(nuV, 1)]) {
     const w = await env.DB.get(`vecka:${v}`, 'json');
     for (const s of w?.slots || []) {
@@ -670,7 +707,10 @@ async function paminnelser(env, nuL = lokal()) {
       const plats = s.plats || 'Backavallen';
       const title = nar.typ === 'aka' ? 'Dags att åka till träningen' : 'Träning med Haris i morgon';
       const text = nar.typ === 'aka' ? `${b.barn || 'Passet'} börjar ${s.start} på ${plats}. Vi ses!` : `${b.barn || 'Ni'} tränar i morgon, ${tidText(v, s)}–${s.slut}, ${plats}.`;
-      const r = await pushServer(env, '/skicka', { title, text, hash: '/boka', till: [b.uid] });
+      // sparas också bland familjens notiser, så att den räknas i klockan (Carl 2026-12-07: "alla notiser")
+      if (k) { noteraKlient(k, 'paminnelse', title, text, `/boka/${v}`); await sparaKlient(env, k); }
+      const antal = k ? await olastaKarta(env, [k], cache) : undefined;
+      const r = await pushServer(env, '/skicka', { title, text, hash: `/boka/${v}`, till: [...new Set([b.uid, k ? familjId(k) : b.uid])], antal });
       ut.push({ v, slot: s.id, uid: b.uid, typ: nar.typ, title, text, ok: r.ok, skickade: r.skickade });
     }
   }
@@ -899,7 +939,13 @@ export default {
     // (anropa före sparaKlient).
     const bakgrund = pr => { try { ctx.waitUntil(Promise.resolve(pr).catch(() => {})); } catch { /* ok */ } };
     // ett syskon har ingen egen telefon i appen: pushen går till huvudklientens (förälderns) telefon
-    const tillKlient = (k, typ, title, text, hash = '') => { if (!k) return; noteraKlient(k, typ, title, text, hash); bakgrund(pushTyp(env, typ, { title, text, hash, till: [k.huvud || k.id] })); };
+    // antal = familjens olästa notiser, blir siffran på appikonen (Carl 2026-12-07)
+    const olastaCache = {};
+    const tillKlient = (k, typ, title, text, hash = '') => {
+      if (!k) return;
+      noteraKlient(k, typ, title, text, hash);
+      bakgrund(olastaKarta(env, [k], olastaCache).catch(() => undefined).then(antal => pushTyp(env, typ, { title, text, hash, till: [familjId(k)], antal: antal && { [familjId(k)]: antal[k.id] } })));
+    };
     const tillHaris = (title, text, hash = '/admin/tider') => bakgrund(pushTyp(env, 'haris', { title, text, hash, admin: true }));
     const barnNamn = (k, u) => [k?.barn || u?.barn, k?.efternamn].filter(Boolean).join(' ') || k?.foralder || u?.namn || 'En förälder';
     const nyKund = k => tillHaris('Ny kund i appen', `${barnNamn(k)}${k.barn && k.foralder ? ` (${k.foralder})` : ''} har loggat in för första gången.`, `/admin/klient/${k.id}`);
@@ -1284,7 +1330,7 @@ export default {
       const kalFeed = kRad ? `/kal/familj/${kRad.id}/${await kalSig(env, 'familj', 'alla', kRad.id)}.ics` : null;
       const betK = kRad ? await betalare(env, kRad) : null;
       const foraldrar = betK ? [{ id: 'huvud', namn: betK.foralder || '', telefon: betK.telefon, huvud: true, du: !user.foralderId }, ...(betK.foraldrar || []).map(f => ({ ...publikForalder(f), kod: undefined, du: f.id === user.foralderId }))] : [];
-      return svar({ ok: true, foraldrar, staende: betK?.staende || [], onskningar: betK?.staendeOnskan || [], block: blockFor(betK), kopta: (betK?.kop || []).filter(x => !x.aterkallad).map(x => x.id), bokningar, planer, klient, bedomningar, media, familj: familjData, kalFeed, betalning: publikBetalning({ ...cfg, pris: klientPris(klient, cfg) }), paket: klient ? paketSaldo(klient, veckor) : [], pott: klient ? pottSaldo(klient, veckor, cfg) : null });
+      return svar({ ok: true, notisSett: betK?.notisSett || kRad?.notisSett || OLAST_FRAN, foraldrar, staende: betK?.staende || [], onskningar: betK?.staendeOnskan || [], block: blockFor(betK), kopta: (betK?.kop || []).filter(x => !x.aterkallad).map(x => x.id), bokningar, planer, klient, bedomningar, media, familj: familjData, kalFeed, betalning: publikBetalning({ ...cfg, pris: klientPris(klient, cfg) }), paket: klient ? paketSaldo(klient, veckor) : [], pott: klient ? pottSaldo(klient, veckor, cfg) : null });
     }
 
     // Föräldern kommenterar ett moment i ett delat pass (Carl 2026-11-24: "dela passet med föräldrarna och lägga
@@ -1386,6 +1432,23 @@ export default {
       const namn = barnText(fam.filter(x => barnIds.includes(x.id)).map(x => x.barn)) || fk.barn;
       tillHaris('Önskar en stående tid', `${namn} vill ha ${staendeBeskr(o)}. Godkänn eller neka på kundens sida.`, `/admin/klient/${fk.id}`);
       return svar({ ok: true, onskningar: fk.staendeOnskan });
+    }
+    // Föräldern har läst notiserna (öppnat klockan, Notiser, en notis eller tryckt på en notis i telefonen). t = den
+    // senaste notisen appen visade, så att en notis som kom under tiden förblir oläst. Siffran på appikonen nollas
+    // med en tyst push till familjens iPhones (Carl 2026-12-07: "när man läst infon så går pricken bort").
+    if (p === '/mina/notiser/sett' && req.method === 'POST') {
+      const user = await sessionUser(env, req);
+      if (!user) return fel('inte inloggad', 401);
+      const d = (await json()) || {};
+      const kRad = user.klientId ? await hamtaKlient(env, user.klientId) : null;
+      const h = kRad ? await betalare(env, kRad) : null;
+      if (!h) return svar({ ok: true, notisSett: nu() });
+      const ts = typeof d.t === 'string' && !isNaN(Date.parse(d.t)) && d.t <= nu() ? new Date(d.t).toISOString() : nu();
+      if (ts > (h.notisSett || '')) { h.notisSett = ts; await sparaKlient(env, h); }
+      const antal = (await olastaKarta(env, [h]))[h.id] || 0;
+      const fam = [h.id, ...(h.syskon || [])];
+      bakgrund(pushServer(env, '/badge', { till: fam, antal }));
+      return svar({ ok: true, notisSett: h.notisSett, olasta: antal });
     }
     // Telefonens pushkod kopplas till kontot (Carl 2026-11-13: "vi har olika login på telefonerna"). av: true kopplar loss.
     if (p === '/mina/push' && req.method === 'POST') {
@@ -2039,7 +2102,10 @@ export default {
           if (!varOppen && vecka.oppen && d.notis !== false && !vecka.notis && v >= veckaAv()) {
             const { lediga, text } = veckaNotisText(vecka);
             if (lediga) {
-              notis = await pushTyp(env, 'vecka', { title: 'Nya tider hos Haris', text, hash: `/boka/${v}`, foraldrar: true });
+              // sparas bland familjernas notiser (klockan), om Haris inte stängt av notisen om nya tider
+              const pa = (await hamtaNotisCfg(env)).vecka !== false;
+              if (pa) await sparaAllmanNotis(env, 'vecka', 'Nya tider hos Haris', text, `/boka/${v}`);
+              notis = await pushTyp(env, 'vecka', { title: 'Nya tider hos Haris', text, hash: `/boka/${v}`, foraldrar: true, antal: pa ? await olastaKarta(env) : undefined });
               if (notis.ok) { vecka.notis = nu(); vecka.notisAntal = notis.skickade; }
             }
           }
@@ -2113,7 +2179,8 @@ export default {
           if (!vecka.oppen) return fel('öppna veckan först', 409);
           const { lediga, text } = veckaNotisText(vecka);
           if (!lediga) return fel('det finns inga lediga tider kvar den veckan', 409);
-          const r = await pushServer(env, '/skicka', { title: 'Lediga tider hos Haris', text, hash: `/boka/${v}`, foraldrar: true });
+          await sparaAllmanNotis(env, 'vecka', 'Lediga tider hos Haris', text, `/boka/${v}`);
+          const r = await pushServer(env, '/skicka', { title: 'Lediga tider hos Haris', text, hash: `/boka/${v}`, foraldrar: true, antal: await olastaKarta(env) });
           if (!r.ok) return fel(r.fel || 'notisen gick inte iväg', 502);
           vecka.notis = nu(); vecka.notisAntal = r.skickade;
           await env.DB.put(`vecka:${v}`, JSON.stringify(vecka));
@@ -2380,9 +2447,9 @@ export default {
         const d = await json(); if (!d) return fel('trasig JSON');
         const title = ren(d.title, 40) || 'CAP', text = ren(d.text, 180);
         if (!text) return fel('skriv en text');
-        const n = { id: slump(8, SMA), t: nu(), typ: 'meddelande', title, text, hash: '/notiser' };
-        await env.DB.put('meddelanden', JSON.stringify([...((await env.DB.get('meddelanden', 'json')) || []), n].slice(-30)));
-        const r = await pushServer(env, '/skicka', { title, text, hash: n.hash, foraldrar: true });
+        // ett tryck på notisen öppnar just det meddelandet (Carl 2026-12-07: "ska man hamna direkt där")
+        const n = await sparaAllmanNotis(env, 'meddelande', title, text, id => `/notis/${id}`);
+        const r = await pushServer(env, '/skicka', { title, text, hash: n.hash, foraldrar: true, antal: await olastaKarta(env) });
         return svar({ ok: true, skickade: r.skickade, push: r.ok, meddelande: n });
       }
       return fel('okänd adminadress', 404);

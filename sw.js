@@ -1,5 +1,5 @@
 // Minimal service worker: nätet först, cache som reserv. Filmer cachas aldrig.
-const CACHE = 'cap-shell-v2';
+const CACHE = 'cap-shell-v3';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/version.js',
   'data/content.json', 'assets/cap-logo.png', 'assets/cap-ball-270.png', 'manifest.json'];
 
@@ -26,6 +26,8 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'CAP', body = d.body || '', hash = HASH_OK.test(d.hash || '') ? d.hash : '';
+  // siffran på appikonen = familjens olästa notiser (Carl 2026-12-07), där webbläsaren kan visa den
+  if (Number.isInteger(d.badge) && self.navigator.setAppBadge) (d.badge ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {});
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
     const synlig = lista.find(c => c.visibilityState === 'visible');
     if (synlig) { synlig.postMessage({ typ: 'push', title, body, hash }); return; }
@@ -38,6 +40,7 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
     const c = lista[0];
     if (c) { if (hash) c.postMessage({ typ: 'oppna', hash }); return c.focus(); }
-    return self.clients.openWindow(new URL(hash ? `./#${hash}` : './', self.registration.scope).href);
+    // ?notis=1: appen vet att den öppnades från en notis och markerar notiserna som lästa
+    return self.clients.openWindow(new URL(hash ? `./?notis=1#${hash}` : './?notis=1', self.registration.scope).href);
   }));
 });

@@ -12,6 +12,7 @@ import { tiderGlom } from './admin-tider.js';
 import { utvecklingInit, utvecklingPage } from './utveckling.js';
 import { api } from './api.js';
 import { kalAvsluta } from './kalender.js';
+import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js';
 import { kollaAppVersion } from './appversion.js';
 import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js';
 import { guidePanel, guideView } from './admin-guide.js';
@@ -173,6 +174,7 @@ const routes = [
   [/^\/foralder\/([\w-]+)$/, guideChapter],
   [/^\/nasta-steg$/, nextStep],
   [/^\/notiser$/, notiserPage],
+  [/^\/notis\/([\w-]+)$/, notisPage],
   [/^\/installningar$/, installningarPage],
   [/^\/kom-igang$/, introPage],
   [/^\/block(?:\/([a-z0-9]+))?$/, blockPage],
@@ -239,15 +241,14 @@ function renderTabs() {
     `<a href="#${href}" data-tab="${href}"><svg viewBox="0 0 24 24">${icon}</svg><span>${label}</span></a>`).join('');
   if (bell) {
     bell.hidden = admin; bell.classList.toggle('on', store.notiser.paminn || store.notiser.push);
-    const sett = store.notiser.sett || 0;
-    bell.classList.toggle('ny', (minaNu().klient?.notiser || []).some(n => Date.parse(n.t) > sett));
+    klockaUppdatera(); // siffran med olästa (Carl 2026-12-07)
   }
 }
 
 function activeTab(path) {
   if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide')) return '/admin/mer'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
   const alias = { '/plan': '/planera', '/modul': '/utbildning', '/nasta-steg': '/bibliotek', '/spelarkort': '/spelarkort', '/passet': '/', '/notiser': '/bibliotek', '/med-haris': '/boka', '/mina-pass': '/boka', '/utveckling': '/' };
-  Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
+  Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/notis/': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
   for (const k in alias) if (path.startsWith(k)) return alias[k];
   const tabs = TABS.app;
   const hit = tabs.map(t => t[0]).filter(h => h !== '/' && path.startsWith(h)).sort((a, b) => b.length - a.length)[0];
@@ -1143,7 +1144,7 @@ function notiserPage() {
   // hämta på nytt när sidan öppnas (ett tryck på Haris meddelande leder hit, då ska det synas direkt)
   if (store.session?.token && (!m.hamtat || Date.now() - notiserHamtat > 15000)) { notiserHamtat = Date.now(); hamtaMina(true).then(kvar()); }
   store.notiser = { ...n, sett: Date.now() };
-  const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getDate()} ${['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  if (m.hamtat) setTimeout(markeraLast, 0); // sidan räknas som läst (klockans siffra och appikonen)
   return `
   <a class="back" href="#/mer">‹ Mer</a>
   <section>
@@ -1160,9 +1161,7 @@ function notiserPage() {
   </section>
   <section>
     <h2>Senaste</h2>
-    ${lista.length ? `<ul class="list notis-lista">${lista.slice(0, 40).map(x => x.typ === 'meddelande'
-      ? `<li class="row notis-meddelande"><span class="grow"><b>📣 ${esc(x.title)}</b><div>${esc(x.text)}</div><div class="small muted">Till alla från Haris · ${fmt(x.t)}</div></span></li>`
-      : `<li class="row"><a class="grow" href="#${esc(x.hash || '/boka')}"><b>${esc(x.title)}</b><div class="small">${esc(x.text)}</div><div class="small muted">${fmt(x.t)}</div></a></li>`).join('')}</ul>`
+    ${lista.length ? `<ul class="list notis-lista">${lista.slice(0, 40).map(x => `<li class="row ${x.typ === 'meddelande' ? 'notis-meddelande' : ''}"><a class="grow" href="#${esc(notisMal(x))}"><b>${notisIkon(x)} ${esc(x.title)}</b><div class="small">${esc(x.text)}</div><div class="small muted">${x.typ === 'meddelande' ? 'Till alla från Haris · ' : ''}${esc(fmtNar(x.t))}</div></a></li>`).join('')}</ul>`
       : '<p class="small muted">Inget än. När Haris bokar åt er, lägger in pass eller öppnar nya tider syns det här.</p>'}
   </section>
   ${store.admin ? `<details class="panel"><summary><b>Testa notiserna (för Haris)</b></summary>
@@ -1850,7 +1849,7 @@ async function boot() {
     veckorGlom(); tiderGlom(); // den andra sidan kan ha ändrat tiderna
     go(path.startsWith('/admin') ? sista.foralder : store.admin ? sista.haris : '/admin');
   });
-  if (bell) bell.addEventListener('click', () => go('/notiser'));
+  notismenyInit({ minaNu, hamtaMina, kvar, token: () => store.session?.token });
   // Kallstart utan adress: inloggad förälder hamnar direkt på startsidan (man förblir inloggad, Carl 2026-10-25),
   // annars första sidan med Förälder och Admin
   if (!location.hash || location.hash === '#/' || location.hash === '#') location.replace(store.session ? '#/' : store.admin ? '#/admin/klienter' : '#/login');

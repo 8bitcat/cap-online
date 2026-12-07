@@ -3,6 +3,20 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-07 – klockan: olästa notiser, listan, siffran på appikonen
+
+- **Varför** (Haris: "en röd prick när jag har skickat meddelande … när man läst infon så går pricken bort". Carl: "klockan ska visa ett nummer med alla notiser, en röd badge på appen om man har olästa notiser … trycker man på notisen … ska man hamna direkt där").
+- **Klockan:** visar en röd siffra med familjens olästa notiser (`js/notismeny.js`). Ett tryck öppnar en lista med de 20 senaste. Varje notis leder till sin sida:
+  - Meddelanden från Haris leder till `#/notis/<id>`, med hela texten.
+  - Nya tider leder till `#/boka/<vecka>`.
+  - Påminnelser leder till bokningssidan för veckan.
+  - Pass och betalning leder till Mina pass.
+- **Telefonens notis** leder till samma sida, i iPhone-appen och på webben.
+- **Läst:** familjen har en tidpunkt `notisSett` på huvudklienten, och allt efter den är oläst. Tidpunkten flyttas fram när föräldern öppnar listan, sidan Notiser eller en notis, eller trycker på en notis i telefonen (`POST /mina/notiser/sett`). Familjer som aldrig öppnat räknar från 2026-12-07, så att gamla notiser inte blir olästa.
+- **Siffran på appikonen:** cap-api skickar familjens antal olästa med varje push (`antal: {klientId: n}`), och cap-push lägger den i `aps.badge`. När föräldern läst går en tyst push med `badge: 0` (`/badge`). Det kräver inget nytt App Store-bygge. I en installerad webbapp sätter sidan och service workern siffran med `navigator.setAppBadge`, där webbläsaren stöder det.
+- **Alla notiser räknas:** nya tider och påminnelserna sparas nu också i listan. Nya tider ligger i KV `meddelanden` tillsammans med Haris meddelanden. Påminnelserna sparas på klienten.
+- **Läst gäller allt på en gång, inte en notis i taget** **(antagande)**. Det är enklare, och det är så de flesta appar gör med en klocka.
+
 ## 2026-12-01 – webbappen på app.completeathletic.se (Android)
 
 - **Varför** (Carl: "här ska vi lägga webappen så androidanvändare kan ha den"): CAP finns inte i Google Play, så Android-föräldrar installerar webbappen från Chrome. Den ska ligga på CAP:s egen adress, inte på 8bitcat.github.io.

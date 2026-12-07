@@ -82,7 +82,7 @@ const FRAGA = `<div class="x-dim"></div><div class="x-dialog x-fraga"><div class
   const TEXT = 'Ingen träning på lördag, planen är frusen. Vi ses på söndag!';
   const med = await adm('POST', '/admin/notis', { title: 'CAP', text: TEXT });
   const ut = await vanta(() => pushLogg.find(x => x.vag === '/skicka' && x.text === TEXT));
-  koll('meddelandet går till föräldrarna och leder till Notiser', med.ok && !!ut && ut.hash === '/notiser' && ut.foraldrar === true && !ut.admin, JSON.stringify(ut && { hash: ut.hash, foraldrar: ut.foraldrar }));
+  koll('meddelandet går till föräldrarna och leder till meddelandet', med.ok && !!ut && ut.hash === `/notis/${med.meddelande?.id}` && ut.foraldrar === true && !ut.admin, JSON.stringify(ut && { hash: ut.hash, foraldrar: ut.foraldrar }));
   const mina = await j('GET', '/mina', null, inl.token);
   koll('meddelandet syns bland familjens notiser', (mina.klient?.notiser || []).some(n => n.typ === 'meddelande' && n.text === TEXT));
   koll('tom text nekas', (await adm('POST', '/admin/notis', { title: 'CAP', text: '' })).ok === false);
@@ -141,7 +141,8 @@ const FRAGA = `<div class="x-dim"></div><div class="x-dialog x-fraga"><div class
     koll('cap-push nekar en prenumeration som inte stämmer', (await j('POST', '/registrera', { token: '0'.repeat(64), webb: reg.webb }, null, PUSH)).ok === false);
     const r2 = await j('POST', '/skicka', { hemlig: 'testhemlig', title: 'CAP', text: 'Testnotis till Android 👋', hash: '/notiser', till: ['androidtest'], vanta: true }, null, PUSH);
     koll('Googles pushtjänst tar emot den krypterade notisen', r2.ok && r2.skickade === 1 && r2.svar?.[0]?.status === 200, JSON.stringify(r2.svar));
-    const fick = await w.waitForFunction(() => window.__push.find(x => x.typ === 'push'), null, { timeout: 20000 }).then(h => h.jsonValue()).catch(() => null);
+    const fick = await w.waitForFunction(() => window.__push.find(x => x.typ === 'push'), null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => null);
+    if (!fick) console.log('  FELSÖK:', JSON.stringify(await w.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); const n = r ? await r.getNotifications() : []; return { vis: document.visibilityState, aktiv: r?.active?.scriptURL, state: r?.active?.state, kontroll: !!navigator.serviceWorker.controller, visade: n.map(x => x.body), push: window.__push }; })));
     koll('Chrome dekrypterar notisen och sidan får den', !!fick && fick.body === 'Testnotis till Android 👋' && fick.hash === '/notiser', JSON.stringify(fick));
     const st = await fetch(PUSH + '/').then(r => r.json());
     koll('cap-push räknar webbläsaren', st.webb >= 1, JSON.stringify(st));

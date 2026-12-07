@@ -36,7 +36,12 @@ async function apnsJwt(env) {
   jwt = `${huvud}.${kropp}.${b64u(sig)}`; jwtT = now;
   return jwt;
 }
+// badge = siffran på appikonen (familjens olästa notiser, Carl 2026-12-07). Utan text blir det en tyst push som bara
+// ändrar siffran, t.ex. till 0 när föräldern läst notiserna.
 async function skicka(env, token, text, title, extra = {}) {
+  const { badge, ...ovrigt } = extra;
+  const aps = text ? { alert: { title, body: text }, sound: 'default' } : {};
+  if (Number.isInteger(badge)) aps.badge = badge;
   const host = env.APNS_HOST || 'https://api.push.apple.com';
   const r = await fetch(`${host}/3/device/${token}`, {
     method: 'POST',
@@ -44,7 +49,7 @@ async function skicka(env, token, text, title, extra = {}) {
       authorization: `bearer ${await apnsJwt(env)}`, 'apns-topic': env.TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10',
       'apns-expiration': String(Math.floor(Date.now() / 1000) + 86400), 'content-type': 'application/json',
     },
-    body: JSON.stringify({ aps: { alert: { title, body: text }, sound: 'default' }, ...extra }),
+    body: JSON.stringify({ aps, ...ovrigt }),
   });
   if (r.status !== 200) {
     const fel = await r.json().catch(() => ({}));
@@ -189,8 +194,22 @@ export default {
       const hash = /^\/[\w/-]{1,60}$/.test(String(d.hash || '')) ? d.hash : '';
       const kids = Array.isArray(d.till) ? new Set(d.till.map(x => ren(x, 24))) : null;
       const till = (await allaTelefoner(env)).filter(t => kids ? kids.has(t.kid) : d.admin ? t.admin : d.foraldrar ? !(t.admin && !t.kid) : true);
-      const jobb = Promise.all(till.map((t) => skickaTill(env, t, text, title, hash ? { hash } : {}).catch((e) => ({ status: 0, reason: String(e) }))));
+      // antal = {klientId: olästa} från cap-api; varje telefon får sin familjs siffra på appikonen
+      const antal = d.antal && typeof d.antal === 'object' ? d.antal : {};
+      const badge = (t) => { const n = t.kid != null ? Number(antal[t.kid]) : NaN; return Number.isFinite(n) ? { badge: Math.max(0, Math.min(99, Math.floor(n))) } : {}; };
+      const jobb = Promise.all(till.map((t) => skickaTill(env, t, text, title, { ...(hash ? { hash } : {}), ...badge(t) }).catch((e) => ({ status: 0, reason: String(e) }))));
       if (d.vanta) { const res = await jobb; return svar({ ok: true, skickade: till.length, svar: res }); }
+      ctx.waitUntil(jobb);
+      return svar({ ok: true, skickade: till.length });
+    }
+    // Siffran på appikonen när föräldern läst notiserna: tyst push till familjens iPhones (webbläsare sätter siffran själva)
+    if (url.pathname === '/badge') {
+      if (!env.ADMIN_HEMLIG || String(d.hemlig || '') !== env.ADMIN_HEMLIG) return svar({ ok: false, fel: 'fel lösen' }, 403);
+      const kids = new Set((Array.isArray(d.till) ? d.till : []).map(x => ren(x, 24)).filter(Boolean));
+      const antal = Math.max(0, Math.min(99, Math.floor(Number(d.antal) || 0)));
+      const till = (await allaTelefoner(env)).filter(t => t.kid && kids.has(t.kid) && !t.webb);
+      const jobb = Promise.all(till.map((t) => skicka(env, t.token, '', '', { badge: antal }).catch((e) => ({ status: 0, reason: String(e) }))));
+      if (d.vanta) return svar({ ok: true, skickade: till.length, svar: await jobb });
       ctx.waitUntil(jobb);
       return svar({ ok: true, skickade: till.length });
     }
