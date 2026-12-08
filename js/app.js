@@ -733,7 +733,7 @@ function merPage() {
     ${store.session?.user?.klientId ? rad('/utveckling', '📈', 'Utveckling', 'Nivå hos Haris, bedömningar över tid, filmer och ljud från passen') : ''}
     ${(() => { const m = minaNu(); const kvar = (m.paket || []).reduce((n, p) => n + p.kvar, 0) + (m.pott?.passKvar || 0); return m.klient && ((m.paket || []).length || m.pott || (m.klient.passLogg || []).length) ? rad('/mina-pass', '🎟', m.pott ? `Mina pass: ${kr(m.pott.saldo)} i potten` : `Mina pass: ${kvar} kvar`, m.pott ? `Räcker till ${m.pott.passKvar} pass · potten, paket och historik` : 'Paket, inlagda pass och historik') : ''; })()}
     ${rad('/spelarkort', '🪪', 'Spelarkortet', 'Betyg, XP, märken och svit')}
-    ${rad('/bibliotek', '📚', 'Biblioteket', 'Passen, egna träningar och planerade pass')}
+    ${rad('/bibliotek', '📚', 'Biblioteket', 'Passen, egna träningar och egna planer')}
     ${rad('/filmer', '🎬', 'Filmer från Haris', 'Alla publicerade filmer med taggar')}
     ${rad('/foralder', '💛', 'Föräldraguiden', 'Kommunikation, feedback, motivation')}
     ${rad('/block', '🔓', 'Träningsblock', 'Fler steg på stigen: nivå 2–5, positionen och Hemma Plus')}
@@ -1103,7 +1103,7 @@ function spelarkort() {
   </section>`}
   <section class="stats">
     <div class="stat"><b>${logs.length}</b><span>egna träningar</span></div>
-    <div class="stat"><b>${store.plans().length}</b><span>planerade pass</span></div>
+    <div class="stat"><b>${store.plans().length}</b><span>egna planer</span></div>
     <div class="stat"><b>${done}</b><span>moduler klara</span></div>
     <div class="stat"><b>${badges.filter(b => b.earned).length}/${badges.length}</b><span>märken</span></div>
   </section>
@@ -1204,7 +1204,7 @@ function library() {
   <section>
     <div class="eyebrow">Mitt bibliotek</div>
     <h1>${p?.name ? esc(p.name) + 's träning' : 'Vår träning'}</h1>
-    ${logs.length ? `<div class="chips"><span class="chip brand">${logs.length} egna träningar</span><span class="chip">${list.length} i biblioteket</span>${plans.length ? `<span class="chip">${plans.length} planerade</span>` : ''}</div>` : ''}
+    ${logs.length ? `<div class="chips"><span class="chip brand">${logs.length} egna träningar</span><span class="chip">${list.length} i biblioteket</span>${plans.length ? `<span class="chip">${plans.length} egna planer</span>` : ''}</div>` : ''}
   </section>
   ${list.length ? `
   <section>

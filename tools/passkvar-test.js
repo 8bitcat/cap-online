@@ -53,7 +53,7 @@ const TEL = '070-555 44 33';
   await f.goto(base + 'index.html#/spelarkort'); await f.waitForSelector('.stats', { timeout: 10000 });
   koll('spelarkortet visar 3 pass kvar hos Haris', await vantaText(f, '.saldo-ruta', '3 pass kvar hos Haris'), await text(f, '.saldo-ruta'));
   const stats = await text(f, '.stats');
-  koll('spelarkortet säger egna träningar, inte pass loggade', stats.includes('egna träningar') && !stats.includes('pass loggade'), stats);
+  koll('spelarkortet säger egna träningar och egna planer', stats.includes('egna träningar') && stats.includes('egna planer') && !stats.includes('pass loggade') && !stats.includes('planerade pass'), stats);
   await f.screenshot({ path: path.join(UT, 'passkvar-2-spelarkort.png') });
   await f.click('.saldo-ruta'); await f.waitForURL(/mina-pass/, { timeout: 8000 }).catch(() => {});
   koll('ett tryck öppnar Mina pass', /#\/mina-pass/.test(f.url()), f.url());

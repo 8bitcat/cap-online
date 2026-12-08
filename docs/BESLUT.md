@@ -9,7 +9,8 @@ bekräftat är markerade **(antagande)**.
   De läste "0 pass loggade" på spelarkortet, som räknar egna träningar). Antalet stod bara under Med Haris och Mina pass.
 - **Vad:** en ruta på startsidan och spelarkortet, "N pass kvar hos Haris" (paket + pott), eller "Inga pass kvar hos
   Haris" i gult när det är slut. Rutan leder till Mina pass och står "Köp nya" bara om Haris har paket att köpa i appen.
-  Familjer utan paket eller pott ser ingen ruta. "pass loggade" heter nu "egna träningar".
+  Familjer utan paket eller pott ser ingen ruta. "pass loggade" heter nu "egna träningar" och
+  "planerade pass" heter "egna planer" (Carl: "ja döp om den"), eftersom båda bara räknar egen träning.
 - **Test:** `tools/passkvar-test.js`.
 
 ## 2026-12-07 – klockan: olästa notiser, listan, siffran på appikonen
