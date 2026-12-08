@@ -111,7 +111,7 @@ export const filmerNu = () => filmCache || store.filmer || [];
 export const laddaUppFilm = (filmId, file, onProgress) => laddaUppFil({ filmId, filnamn: file.name, typ: file.type }, file, onProgress);
 // meta: { filmId } (biblioteksfilm) eller { klientId } (inspelning från ett pass), plus filnamn och typ
 export async function laddaUppFil(meta, file, onProgress = () => {}) {
-  const start = await api.admin.post('/admin/upload/start', meta);
+  const start = await api.admin.post('/admin/upload/start', { ...meta, storlek: file.size || 0 }); // storleken behövs för spärren vid 9 GB
   if (!start.ok) return start;
   const DEL = 8 * 1024 * 1024;
   const parts = [];

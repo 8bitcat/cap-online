@@ -1,6 +1,6 @@
 // Admin → Filmbank (Carl 2026-11-24): alla filmer och ljud från passen på ett ställe, "material för sin
 // marknadsföring". Haris märker de bästa med ⭐, laddar ner dem, jämför första och senaste filmen av en bedömning
-// och tar bort gamla filmer när lagringen börjar bli full (gratis upp till 10 GB, uppladdningar stoppas vid 9,5 GB).
+// och tar bort gamla filmer när lagringen börjar bli full (gratis upp till 10 GB, uppladdningar stoppas vid 9 GB).
 // Samtycke till marknadsföring sköter Haris själv med föräldrarna (Carl 2026-11-24).
 import { api } from './api.js';
 import { filmMedTid, jamforHtml, fmtSek, fmtDag } from './passfilm.js';
@@ -29,7 +29,7 @@ function meter() {
   return `<section class="panel">
     <div class="section-head"><h3>Lagringen</h3><span class="small"><b>${gb(l.anvant)}</b> av 10 GB</span></div>
     <div class="fb-meter ${klass}"><i style="width:${Math.round(andel * 100)}%"></i></div>
-    <p class="small muted" style="margin:0">${l.anvant >= l.tak ? 'Full: nya filmer laddas inte upp förrän du tagit bort gamla. ' : ''}Gratis upp till 10 GB. Filmer från appen 1.4 görs om till ungefär 14 MB per minut innan de laddas upp. Uppladdningen stoppas vid 9,5 GB, så det kostar aldrig något.</p>
+    <p class="small muted" style="margin:0">${l.anvant >= l.tak ? 'Full: nya filmer laddas inte upp förrän du tagit bort gamla. ' : ''}Gratis upp till 10 GB. Filmer från appen 1.4 görs om till ungefär 14 MB per minut innan de laddas upp. Uppladdningen stoppas vid 9 GB, så det kostar aldrig något.</p>
   </section>`;
 }
 

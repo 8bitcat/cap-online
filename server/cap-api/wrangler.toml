@@ -31,6 +31,6 @@ crons = ["*/15 * * * *"]
 binding = "DB"
 id = "82d710ec9f334606ac2fc8ab2f0aaca5"
 
-# [[r2_buckets]]
-# binding = "MEDIA"
-# bucket_name = "cap-media"
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "cap-media"

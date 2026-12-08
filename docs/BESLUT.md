@@ -3,6 +3,13 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-08 – filmlagringen (R2) påslagen, spärr vid 9 GB
+
+- **Varför** (Haris: "går inte att spela upp videon i efterhand"). R2 hade aldrig slagits på, så inga filmer laddades
+  upp; de låg kvar i appen på Haris telefon. Carl slog på R2 och gav token Workers R2 Storage: Edit. Bucket `cap-media`.
+- **Spärr** (Carl: "kan vi lägga in en spärr så vid 9gb"): uppladdningar stoppas vid 9 GB i stället för 9,5 GB,
+  så det finns 1 GB marginal till gratisgränsen 10 GB även om summan i KV är upp till 10 minuter gammal.
+
 ## 2026-12-08 – pass kvar hos Haris på startsidan, "egna träningar"
 
 - **Varför** (Haris: en klient kunde inte se i appen hur många pass han hade kvar, och Haris hittade det inte heller.
@@ -69,7 +76,7 @@ marknadsföringen.
   delar själv. Webben laddas från GitHub Pages och kan inte läsa appens filer.
   Äldre appar och webben laddar upp okomprimerat.
 - **Tak i R2:** gratis upp till 10 GB. `/admin/upload/start` nekar (507) om
-  summan + filen går över 9,5 GB. Summan räknas genom att lista bucketen,
+  summan + filen går över 9,5 GB (9 GB sedan 2026-12-08). Summan räknas genom att lista bucketen,
   med cache i KV `r2:anvant` i 10 minuter.
 - **Filmbanken** (Admin → Filmbank): alla filmer och allt ljud från passen,
   med mätaren, ⭐ för marknadsföring (`media.marknad`), nedladdning,

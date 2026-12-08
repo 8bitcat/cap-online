@@ -352,8 +352,8 @@ const renMedia = (d, klientId) => ({
 });
 
 // Lagringen i R2 (Carl 2026-11-24: "vi ska komprimera filmerna, så att vi inte går över 10 gb"). Gratis upp till
-// 10 GB; uppladdningar stoppas vid 9,5 GB. Summan räknas genom att lista bucketen (cache i KV r2:anvant, 10 min).
-const R2_TAK = 9.5e9, R2_GRATIS = 10e9;
+// 10 GB; uppladdningar stoppas vid 9 GB (Carl 2026-12-08: "en spärr så vid 9gb"). Summan räknas genom att lista bucketen (cache i KV r2:anvant, 10 min).
+const R2_TAK = 9e9, R2_GRATIS = 10e9;
 async function r2Anvant(env, farsk = false) {
   if (!env.MEDIA) return { b: 0, n: 0, t: Date.now() };
   const c = await env.DB.get('r2:anvant', 'json');
@@ -2367,7 +2367,7 @@ export default {
         const ny = Math.max(0, +d.storlek || 0);
         if ((await r2Anvant(env)).b + ny > R2_TAK) {
           const f = await r2Anvant(env, true);
-          if (f.b + ny > R2_TAK) return fel(`Lagringen är full: ${gbText(f.b)} av 10 GB. Ta bort gamla filmer under Admin → Filmbank.`, 507);
+          if (f.b + ny > R2_TAK) return fel(`Lagringen är full: ${gbText(f.b)} av 9 GB. Ta bort gamla filmer under Admin → Filmbank.`, 507);
         }
         const ext = filEnd(d.filnamn, d.typ);
         const key = d.klientId ? `klient/${ren(d.klientId, 24)}/${Date.now().toString(36)}${slump(3, SMA)}${ext}` : `film/${ren(d.filmId, 40) || 'ny'}-${Date.now().toString(36)}${ext}`;
