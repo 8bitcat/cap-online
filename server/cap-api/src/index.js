@@ -35,6 +35,7 @@
 //     POST /admin/klient/<id>/niva      {niva, kommentar}
 //     POST /admin/klient/<id>/bedomning {namn, varv, kommentar, mediaId, planId, blockId} · DELETE …/bedomning/<bid>
 //     POST /admin/klient/<id>/media     {typ, url, key, namn, titel, planId, blockId} · DELETE …/media/<mid>
+//   GET  /admin/statistik → {idag, kunder, pass, lediga, paket, pott, avbokade} (råa händelser per dag, appen räknar ihop)
 //     POST /admin/klient/<id>/boka      {v, slot} · POST …/avboka {v, slot}   Haris bokar åt en befintlig kund
 //     POST /admin/klient/<id>/paket {mall | namn, antal, pris; betald} · PUT …/paket/<pid> {betald} · DELETE …/paket/<pid>
 //     POST /admin/klient/<id>/tidpaket {v, slot, paket}   en bokad tid in i paketet (true) eller styckvis (false)
@@ -1843,6 +1844,16 @@ export default {
             const m = renMedia(d, k.id);
             const i = alla.findIndex(x => x.id === m.id); const ny = i < 0; if (i >= 0) alla[i] = { ...alla[i], ...m }; else alla.push(m);
             await env.DB.put(`med:${k.id}`, JSON.stringify(alla.slice(-500)));
+            // Laddas filmen upp i efterhand (Ladda upp väntande) står passet kvar utan adress: skriv in den där också
+            if (m.planId && m.url) {
+              const pl = await env.DB.get(`plan:${m.planId}`, 'json');
+              if (pl) {
+                let andrad = false;
+                const satt = lista => (lista || []).forEach(x => { if (x.id === m.id && x.url !== m.url) { x.url = m.url; delete x.lokal; andrad = true; } });
+                satt(pl.media); (pl.block || []).forEach(b => satt(b.media));
+                if (andrad) await env.DB.put(`plan:${pl.id}`, JSON.stringify(pl));
+              }
+            }
             if (ny && m.delad && !m.planId && (m.url || m.key)) { tillKlient(k, 'utveckling', m.typ === 'audio' ? 'Nytt ljud från Haris' : 'Ny film från Haris', `Haris har lagt upp ${m.typ === 'audio' ? 'ett ljud' : 'en film'} från passet med ${k.barn || 'ert barn'}.`, '/utveckling'); await sparaKlient(env, k); }
             return svar({ ok: true, media: alla, inlagd: m });
           }
@@ -2328,6 +2339,27 @@ export default {
         }
         ut.sort((a, b) => (a.datum + a.start).localeCompare(b.datum + b.start));
         return svar({ ok: true, pass: ut, idag: idag() });
+      }
+      // Statistik för Haris (Carl 2026-12-08: "dagar veckor månader, nya kunder bokade pass osv"). Råa händelser med
+      // datum; appen räknar ihop per dag, vecka och månad. Intäkter = Swish-pass (per passdag), paket köpta i appen
+      // (köpdag) och Haris insättningar i potten (insättningsdag); pass ur paket och pott räknas inte en gång till.
+      if (p === '/admin/statistik' && req.method === 'GET') {
+        const [klienter, veckor] = await Promise.all([hamtaKlienter(env), hamtaAlla(env, 'vecka:')]);
+        const dag = t => t ? lokal(new Date(t)).slice(0, 10) : '';
+        const kunder = klienter.map(k => ({ id: k.id, barn: [k.barn, k.efternamn].filter(Boolean).join(' '), dag: dag(k.skapad), familj: !k.huvud }));
+        const pass = [], lediga = [];
+        for (const w of veckor) for (const s of w.slots || []) {
+          const d = datumFor(w.v, s.dag);
+          if (s.bokad) pass.push({ dag: d, start: s.start, uid: s.bokad.uid, barn: bokadeBarn(s.bokad).length || 1, typ: s.bokad.paket ? 'paket' : s.bokad.pott ? 'pott' : 'swish', pris: s.bokad.paket || s.bokad.pott ? 0 : +s.bokad.pris || 0, betald: !!(s.bokad.betald || s.bokad.paket || s.bokad.pott), av: s.bokad.av || 'foralder', bokadDag: dag(s.bokad.t) });
+          else if (w.oppen) lediga.push(d);
+        }
+        const paket = [], pott = [], avbokade = [];
+        for (const k of klienter) {
+          for (const x of k.paket || []) if (!x.utanfor && +x.pris > 0) paket.push({ dag: dag(x.kopt), pris: +x.pris, antal: x.antal, betald: !!x.betald });
+          for (const r of k.pott || []) if (r.belopp > 0 && r.av === 'haris') pott.push({ dag: dag(r.t), belopp: r.belopp });
+          for (const l of k.passLogg || []) if (l.typ === 'avbokad') avbokade.push(dag(l.t));
+        }
+        return svar({ ok: true, idag: lokal().slice(0, 10), kunder, pass, lediga, paket, pott, avbokade });
       }
       // Filmbanken: alla filmer och ljud från passen, med barnet, passet och tiden (Carl 2026-11-24: "material för
       // sin marknadsföring"), och hur mycket av lagringen som används

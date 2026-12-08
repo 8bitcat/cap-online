@@ -100,6 +100,13 @@ export async function laddaUppVantande(klientId, onEach = () => {}) {
   }
   return { ok: true, klara, antal: alla.length, fel };
 }
+// Laddar upp en enda väntande inspelning (knappen Ladda upp i passet)
+export async function laddaUppEn(id) {
+  if (!r2) return { ok: false, fel: 'fillagringen är inte på' };
+  let post = null; try { post = await lokalHamta(id); } catch { /* ok */ }
+  if (!post) return { ok: false, fel: 'inspelningen finns inte på den här telefonen' };
+  return laddaUpp(post);
+}
 // Spela upp en lokal inspelning
 export async function lokalUrl(id) {
   try { const post = await lokalHamta(id); return post?.blob ? URL.createObjectURL(post.blob) : ''; } catch { return ''; }

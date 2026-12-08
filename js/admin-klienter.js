@@ -677,7 +677,7 @@ async function klienterActionNu(action, el, e) {
     st.upp = 'Laddar upp…'; route();
     const r = await laddaUppVantande(k.id, (id, res) => { st.upp = res.ok ? `Uppladdad: ${id}` : `Misslyckades: ${res.fel}`; });
     st.upp = r.ok ? `${r.klara} av ${r.antal} uppladdade${r.fel.length ? `. Fel: ${r.fel.join(', ')}` : ''}` : r.fel;
-    await uppdatera(); route(); return true;
+    ui.passAndrad?.(); await uppdatera(); route(); return true;
   }
   if (action === 'klient-radera') {
     e.preventDefault();

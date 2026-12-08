@@ -2,7 +2,7 @@
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
 import { api } from './api.js';
-import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb } from './media.js';
+import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn } from './media.js';
 import { sattMal, ovning, bankNu, hamtaBank, klippHtml } from './ovningsbank.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -162,7 +162,7 @@ function kanslaPanel(p) {
     <div class="section-head"><h3 style="margin:0">🎙 Känslan från passet</h3><span class="small muted">${media.length ? `${media.length} inspelad${media.length > 1 ? 'e' : ''}` : ''}</span></div>
     <p class="small muted" style="margin:4px 0 8px">Säg med egna ord hur passet kändes. Föräldern hör det överst i passet när du delat det.</p>
     <button type="button" class="btn ${rec ? 'rec on' : 'secondary'} block" data-action="pass-kansla" data-plan="${p.id}" ${kanSpelaInLjud() ? '' : 'disabled'}>${rec ? `<i class="rec-dot"></i> Stoppa <span id="recTid">0:00</span>` : '🎙 Spela in'}</button>
-    ${media.length ? `<ul class="list small" style="margin-top:8px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow">${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || 'Inspelning')}<div class="muted">${m.url ? 'uppladdad' : 'på den här telefonen'}</div></span><button type="button" class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button></li>`).join('')}</ul>` : ''}
+    ${media.length ? `<ul class="list small" style="margin-top:8px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow">${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || 'Inspelning')}<div class="muted">${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>${uppKnapp(m, p.id, '')}<button type="button" class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button></li>`).join('')}</ul>` : ''}
   </div>`;
 }
 
@@ -234,6 +234,9 @@ function passKor(p) {
   </section>`;
 }
 
+// Ladda upp en inspelning som ligger kvar i appen (t.ex. filmad innan lagringen var på)
+const uppKnapp = (m, planId, blockId) => !m.url && r2Pa() ? `<button type="button" class="film" data-action="pass-ladda-upp" data-plan="${planId}" data-block="${blockId}" data-mid="${m.id}">Ladda upp</button>` : '';
+
 // Filma eller spela in ljud på vilket block som helst. Listan visar det som redan spelats in på blocket.
 function inspelningar(p, b) {
   const rec = st.rec?.blockId === b.id ? st.rec : null;
@@ -252,7 +255,8 @@ function inspelningar(p, b) {
     ${kanKomprimera() ? `<p class="small" style="margin:0 0 6px"><a href="#" data-action="pass-filma" data-kalla="bibliotek" data-block="${b.id}">Välj en film från telefonen i stället ›</a></p>` : ''}
     <div class="progress" hidden id="passbar"><i style="width:0%"></i></div>
     <p class="small muted" id="passhint" style="margin:6px 0 0">${rec ? 'Spelar in… prata på, tryck Stoppa när ni är klara.' : forsta && !media.length ? 'Kameran öppnas direkt. Filmen sparas på spelaren och delas med föräldern.' : ''}</p>
-    ${media.length ? `<ul class="list small" style="margin-top:10px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'på den här telefonen'}</div></span>
+    ${media.length ? `<ul class="list small" style="margin-top:10px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>
+      ${m.id !== 'film' ? uppKnapp(m, p.id, b.id) : ''}
       ${m.url || m.id !== 'film' ? `<button class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button>` : ''}
       ${m.typ === 'video' && m.url && !m.filmId ? `<button class="film" data-action="pass-till-bibliotek" data-block="${b.id}" data-mid="${m.id}">Till Träna själv</button>` : m.filmId ? '<span class="small muted">i biblioteket</span>' : ''}</li>`).join('')}</ul>` : ''}
   </div>`;
@@ -424,11 +428,22 @@ export async function passAction(action, el, e) {
   }
   if (action === 'pass-spela') {
     const url = el.dataset.url || await lokalUrl(el.dataset.mid);
-    if (!url) { toast('Hittar inte inspelningen på den här telefonen'); return true; }
+    if (!url) { toast(r2Pa() ? 'Filmen ligger kvar i appen. Tryck på Ladda upp, sedan går den att spela.' : 'Filmen ligger kvar i appen och går att spela när den är uppladdad'); return true; }
     const rad = el.closest('.media-rad');
     const m = document.createElement(el.dataset.typ === 'audio' ? 'audio' : 'video');
     m.controls = true; m.playsInline = true; m.src = url; m.autoplay = true; m.style.cssText = 'grid-column:1/-1;width:100%;max-height:50vh;margin-top:8px;border-radius:10px;background:#000';
     rad.style.display = 'grid'; rad.appendChild(m); el.remove(); return true;
+  }
+  if (action === 'pass-ladda-upp') {
+    const p = plan(el.dataset.plan); if (!p) return true;
+    const lista = el.dataset.block ? p.block.find(x => x.id === el.dataset.block)?.media : p.media;
+    const m = (lista || []).find(x => x.id === el.dataset.mid); if (!m) return true;
+    el.disabled = true; el.textContent = 'Laddar upp…';
+    const r = await laddaUppEn(m.id);
+    if (!r.ok) { el.disabled = false; el.textContent = 'Ladda upp'; toast(`Gick inte: ${r.fel}`); return true; }
+    m.url = r.url; delete m.lokal;
+    const s = await sparaPlan(p); ui.klientAndrad?.();
+    toast(s.ok ? 'Uppladdad, nu går den att spela' : `Uppladdad, men passet sparades inte: ${s.fel}`); route(); return true;
   }
   if (action === 'pass-till-bibliotek') {
     const p = plan(st.kor.id), b = p.block.find(x => x.id === el.dataset.block);

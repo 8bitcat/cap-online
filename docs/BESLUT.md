@@ -3,6 +3,24 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-08 – statistik för Haris
+
+- **Varför** (Carl: "en statistiksida för haris.. bara på hans del där han kan se dagar veckor måander, nya kunder
+  bokade pass osv").
+- **Vad:** Admin → Statistik (fliken överst och ett kort under Mer). Dag, vecka eller månad, bläddra bakåt och
+  framåt (framåt = bokade pass). Fyra rutor jämförda med perioden före: pass, nya kunder, intäkter och hur stor del av
+  de öppna tiderna som är bokade. Staplar med pass per period (tryck för att välja), en sammanfattning (betalsätt,
+  vilka de nya kunderna är, avbokningar, körda pass som inte är markerade som betalda) och en tabell.
+- **Intäkter** **(antagande)**: Swish-pass räknas på passdagen, paket köpta i appen på köpdagen och Haris insättningar i
+  potten på insättningsdagen. Pass ur paket och pott räknas inte igen, och paket betalda utanför appen saknar belopp.
+- **Server:** `GET /admin/statistik` ger råa händelser med datum; appen räknar ihop. **Test:** `tools/statistik-test.js`.
+
+## 2026-12-08 – filmer som ligger kvar i appen: Ladda upp direkt i passet
+
+- Filmerna som Haris filmade innan R2 var på stod som "på den här telefonen" och Spela gav "Hittar inte inspelningen".
+  Nu står det "väntar på uppladdning" med en knapp **Ladda upp** per film i passet. "Ladda upp väntande" på klientens
+  sida skriver nu också in adressen i passet (servern), förut fick bara klientens filmlista den. **Test:** `tools/filmupp-test.js`.
+
 ## 2026-12-08 – filmlagringen (R2) påslagen, spärr vid 9 GB
 
 - **Varför** (Haris: "går inte att spela upp videon i efterhand"). R2 hade aldrig slagits på, så inga filmer laddades

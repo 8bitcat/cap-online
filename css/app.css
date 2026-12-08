@@ -943,3 +943,26 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .guide-steg img { width: 100%; max-width: 300px; height: auto; border-radius: 22px; border: 5px solid var(--line); }
 .guide-bra { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); }
 .guide-bra b { color: var(--text); }
+
+/* Admin → Statistik */
+.st-val { display: inline-grid; grid-auto-flow: column; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.st-val button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+.st-val button.on { background: var(--brand); color: #04211f; }
+.st-rutor .stat { display: flex; flex-direction: column; gap: 2px; }
+.st-jfr { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.st-jfr.upp::first-letter, .st-jfr.ner::first-letter { color: var(--text); }
+.st-staplar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; align-items: end; height: 170px; margin-top: 12px; }
+.st-stapel { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; min-width: 0; }
+.st-stapel i { display: block; width: 70%; max-width: 34px; min-height: 2px; background: color-mix(in srgb, var(--brand) 55%, transparent); border-radius: 4px 4px 0 0; }
+.st-stapel.fram i { background: color-mix(in srgb, var(--brand) 22%, transparent); }
+.st-stapel.vald i { background: var(--brand); }
+.st-stapel:hover i, .st-stapel:focus-visible i { outline: 2px solid var(--text); outline-offset: 1px; }
+.st-tal { font-size: 12px; font-weight: 700; color: var(--text); min-height: 16px; font-variant-numeric: tabular-nums; }
+.st-namn { font-size: 10.5px; margin-top: 4px; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.st-stapel.vald .st-namn { color: var(--text); font-weight: 700; }
+.st-lista li { margin-bottom: 6px; }
+.st-tabell summary { cursor: pointer; font-weight: 700; }
+.st-tabell table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.st-tabell th, .st-tabell td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.st-tabell th:first-child, .st-tabell td:first-child { text-align: left; }
+.st-tabell tr.vald td { color: var(--brand); font-weight: 700; }

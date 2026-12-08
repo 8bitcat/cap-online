@@ -15,6 +15,7 @@ import { ovfInit, ovfView, ovfAction, ovfAfterRender } from './admin-ovfragor.js
 import { lugnt } from './lugnt.js';
 import { guidePanel, guideView } from './admin-guide.js';
 import { sattR2 } from './media.js';
+import { statistikInit, statistikView, statistikAction, statistikGlom } from './admin-statistik.js';
 import { pushAdminAv, pushSatt, pushStod } from './notiser.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,12 +26,12 @@ const fmtT = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2
 let TAGS = null;          // data/taggar.json
 let state = { flik: 'klienter', filmer: [], r2: false, sms: false, redigerar: null, laddat: false };
 let ui = null;            // { toast, route, go, content }
-const FLIKAR = [['idag', 'Idag'], ['klienter', 'Klienter'], ['tider', 'Tider'], ['ovningar', 'Övningar'], ['filmer', 'Filmer'], ['filmbank', 'Filmbank'], ['stigen', 'Stigen'], ['mer', 'Mer']];
+const FLIKAR = [['idag', 'Idag'], ['statistik', 'Statistik'], ['klienter', 'Klienter'], ['tider', 'Tider'], ['ovningar', 'Övningar'], ['filmer', 'Filmer'], ['filmbank', 'Filmbank'], ['stigen', 'Stigen'], ['mer', 'Mer']];
 
 export async function adminInit(deps) {
   // när ett pass sparas/tas bort ska klientsidan hämtas om nästa gång
-  ui = { ...deps, klientAndrad: () => { klientGlom(); idagGlom(); filmbankGlom(); }, passAndrad: () => { passGlom(); idagGlom(); }, tiderAndrad: () => { tiderGlom(); } };
-  tiderInit(ui); passInit(ui); idagInit(ui); filmbankInit(ui); ovfInit(ui); bevaka(); stigAdminInit(ui, deps.content); klienterInit(ui); ovningarInit(ui);
+  ui = { ...deps, klientAndrad: () => { klientGlom(); idagGlom(); filmbankGlom(); statistikGlom(); }, passAndrad: () => { passGlom(); idagGlom(); }, tiderAndrad: () => { tiderGlom(); statistikGlom(); } };
+  tiderInit(ui); passInit(ui); idagInit(ui); filmbankInit(ui); ovfInit(ui); bevaka(); stigAdminInit(ui, deps.content); klienterInit(ui); ovningarInit(ui); statistikInit(ui);
   if (!TAGS) TAGS = await (await fetch('data/taggar.json', { cache: 'no-cache' })).json();
 }
 export const taggar = () => TAGS;
@@ -83,10 +84,11 @@ export function adminPage(flik = 'klienter', id, lage) {
   if (flik === 'klient') flik = 'klienter';
   if (!FLIKAR.some(([k]) => k === flik) && flik !== 'pass' && flik !== 'fragor' && flik !== 'guide') flik = 'klienter';
   state.flik = flik;
-  const rubrik = { idag: 'Dagens pass', filmbank: 'Filmbanken', klienter: 'Klienter', tider: 'Tider att boka', ovningar: 'Övningsbanken', pass: 'Alla pass', filmer: 'Filmer', stigen: 'Träna själv-stigen', mer: 'Mer' }[flik];
+  const rubrik = { idag: 'Dagens pass', statistik: 'Statistik', filmbank: 'Filmbanken', klienter: 'Klienter', tider: 'Tider att boka', ovningar: 'Övningsbanken', pass: 'Alla pass', filmer: 'Filmer', stigen: 'Träna själv-stigen', mer: 'Mer' }[flik];
   if (flik === 'fragor') return ovfView(id); // egen rubrik och flikar
   if (flik === 'guide') return guideView(id); // guiden, nås överst under Mer
   const inre = flik === 'idag' ? idagView()
+    : flik === 'statistik' ? statistikView()
     : flik === 'filmbank' ? filmbankView()
     : flik === 'klienter' ? klienterView(id, lage)
     : flik === 'tider' ? tiderView()
@@ -109,6 +111,7 @@ function merFlik() {
   return `
   ${guidePanel()}
   <section class="cards">
+    <a class="card" href="#/admin/statistik"><div class="card-body"><div class="eyebrow">Statistik</div><h3>Hur det går</h3><p class="desc">Pass, nya kunder, intäkter och hur mycket av tiderna som är bokade, per dag, vecka och månad.</p></div></a>
     <a class="card" href="#/admin/pass"><div class="card-body"><div class="eyebrow">Pass</div><h3>Alla pass</h3><p class="desc">Passen för alla klienter i en lista. Nya pass planeras från klientens sida.</p></div></a>
   </section>
   ${kalenderPanel()}
@@ -398,6 +401,7 @@ export async function adminAction(action, el, e) {
   if (action.startsWith('klient-')) return klienterAction(action, el, e);
   if (action.startsWith('ov-')) return ovningarAction(action, el, e);
   if (action.startsWith('idag-')) return idagAction(action, el, e);
+  if (action.startsWith('stat-')) return statistikAction(action, el, e);
   if (action.startsWith('fb-')) return filmbankAction(action, el, e);
   if (action.startsWith('ovf-')) return ovfAction(action, el, e);
   if (action === 'admin-ut') { e.preventDefault(); await pushAdminAv(); store.admin = null; state = { ...state, laddat: false, redigerar: null }; klientGlom(); passGlom(); ui.toast('Utloggad'); ui.go(store.session ? '/' : '/login'); return true; }

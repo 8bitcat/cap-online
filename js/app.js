@@ -246,7 +246,7 @@ function renderTabs() {
 }
 
 function activeTab(path) {
-  if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide')) return '/admin/mer'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
+  if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide') || path.startsWith('/admin/statistik')) return '/admin/mer'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
   const alias = { '/plan': '/planera', '/modul': '/utbildning', '/nasta-steg': '/bibliotek', '/spelarkort': '/spelarkort', '/passet': '/', '/notiser': '/bibliotek', '/med-haris': '/boka', '/mina-pass': '/boka', '/utveckling': '/' };
   Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/notis/': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
   for (const k in alias) if (path.startsWith(k)) return alias[k];
@@ -1683,7 +1683,7 @@ async function onAction(e) {
   const el = e.currentTarget;
   const { id } = el.dataset, action = e.aktion || el.dataset.action;
   const paAdmin = location.hash.replace(/^#/, '').startsWith('/admin');
-  if (action.startsWith('admin') || ['tag', 'm-ny', 'm-bort', 'm-start', 'm-slut', 'kopiera'].includes(action) || (paAdmin && /^(tid|pass|stig|klient|ov|ovf|idag|fb)-/.test(action))) { await adminAction(action, el, e); return; }
+  if (action.startsWith('admin') || ['tag', 'm-ny', 'm-bort', 'm-start', 'm-slut', 'kopiera'].includes(action) || (paAdmin && /^(tid|pass|stig|klient|ov|ovf|idag|fb|stat)-/.test(action))) { await adminAction(action, el, e); return; }
   if (action.startsWith('inst-')) { await installningarAction(action, el); return; }
   if (action.startsWith('block-')) { await blockAction(action, el); return; }
   if (action.startsWith('boka-')) { await bokaAction(action, el); return; }
