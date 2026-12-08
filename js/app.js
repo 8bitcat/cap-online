@@ -7,7 +7,7 @@ import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction
 import { serverStatus, statusNu, sparaBarn } from './api.js';
 import { kopplaJamfor } from './passfilm.js';
 import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js';
-import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom } from './boka.js';
+import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js';
 import { tiderGlom } from './admin-tider.js';
 import { utvecklingInit, utvecklingPage } from './utveckling.js';
 import { api } from './api.js';
@@ -703,6 +703,7 @@ function appHome() {
     <p class="muted small" style="margin:0">${dr ? `${dr.ikon} På väg att bli ${esc(dr.namn)} · ` : ''}${p.mer === false ? `${esc(p.age)} år` : esc(position(p.position).name)} · ${L.klara} av ${L.total} steg på stigen</p>
     ${p.mer === false ? `<p class="small" style="margin:6px 0 0"><a href="#/spelarkort">Fyll i mer om ${esc(p.name)} på spelarkortet ›</a></p>` : ''}
   </section>
+  ${store.session ? passKvarRuta() : ''}
   <section class="start-cards">
     <a class="start-card" href="#/stig">
       <span class="start-ic">🧭</span>
@@ -732,7 +733,7 @@ function merPage() {
     ${store.session?.user?.klientId ? rad('/utveckling', '📈', 'Utveckling', 'Nivå hos Haris, bedömningar över tid, filmer och ljud från passen') : ''}
     ${(() => { const m = minaNu(); const kvar = (m.paket || []).reduce((n, p) => n + p.kvar, 0) + (m.pott?.passKvar || 0); return m.klient && ((m.paket || []).length || m.pott || (m.klient.passLogg || []).length) ? rad('/mina-pass', '🎟', m.pott ? `Mina pass: ${kr(m.pott.saldo)} i potten` : `Mina pass: ${kvar} kvar`, m.pott ? `Räcker till ${m.pott.passKvar} pass · potten, paket och historik` : 'Paket, inlagda pass och historik') : ''; })()}
     ${rad('/spelarkort', '🪪', 'Spelarkortet', 'Betyg, XP, märken och svit')}
-    ${rad('/bibliotek', '📚', 'Biblioteket', 'Passen, loggade pass och planerade pass')}
+    ${rad('/bibliotek', '📚', 'Biblioteket', 'Passen, egna träningar och planerade pass')}
     ${rad('/filmer', '🎬', 'Filmer från Haris', 'Alla publicerade filmer med taggar')}
     ${rad('/foralder', '💛', 'Föräldraguiden', 'Kommunikation, feedback, motivation')}
     ${rad('/block', '🔓', 'Träningsblock', 'Fler steg på stigen: nivå 2–5, positionen och Hemma Plus')}
@@ -1082,6 +1083,7 @@ function planPage(id) {
 function spelarkort() {
   const p = store.profile;
   if (!p) { toast('Fyll i startguiden först, sedan får ' + (store.draft.name || 'barnet') + ' sitt spelarkort'); return go('/start/1'); }
+  if (store.session && !minaNu().hamtat) hamtaMina().then(kvar());
   const r = ratings();
   const badges = earnedBadges();
   const logs = store.logs();
@@ -1093,13 +1095,14 @@ function spelarkort() {
     ${playerCard(p, 'big')}
     ${xpBar()}
   </section>
+  ${store.session ? passKvarRuta() : ''}
   ${p.mer ? '' : `<section class="panel brand">
     <h3 style="margin-top:0">Berätta mer om ${esc(p.name)}</h3>
     <p class="small muted">Position, bästa fot, erfarenhet, vilken spelare ${esc(p.name)} vill bli och vad som känns svårt. Då passar passen och filmerna bättre.</p>
     <a class="btn grad block" href="#/start/2">Fyll i mer</a>
   </section>`}
   <section class="stats">
-    <div class="stat"><b>${logs.length}</b><span>pass loggade</span></div>
+    <div class="stat"><b>${logs.length}</b><span>egna träningar</span></div>
     <div class="stat"><b>${store.plans().length}</b><span>planerade pass</span></div>
     <div class="stat"><b>${done}</b><span>moduler klara</span></div>
     <div class="stat"><b>${badges.filter(b => b.earned).length}/${badges.length}</b><span>märken</span></div>
@@ -1201,7 +1204,7 @@ function library() {
   <section>
     <div class="eyebrow">Mitt bibliotek</div>
     <h1>${p?.name ? esc(p.name) + 's träning' : 'Vår träning'}</h1>
-    ${logs.length ? `<div class="chips"><span class="chip brand">${logs.length} pass loggade</span><span class="chip">${list.length} i biblioteket</span>${plans.length ? `<span class="chip">${plans.length} planerade</span>` : ''}</div>` : ''}
+    ${logs.length ? `<div class="chips"><span class="chip brand">${logs.length} egna träningar</span><span class="chip">${list.length} i biblioteket</span>${plans.length ? `<span class="chip">${plans.length} planerade</span>` : ''}</div>` : ''}
   </section>
   ${list.length ? `
   <section>

@@ -789,6 +789,9 @@ body.admin .view { max-width: 1080px; }
 .saldo-ruta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 10px 0 12px; padding: 12px 14px; border: 1px solid var(--brand-deep); border-radius: var(--radius-sm); background: rgba(0, 212, 203, .07); color: var(--text); }
 .saldo-ruta b { font-size: 22px; color: var(--brand); font-variant-numeric: tabular-nums; }
 .saldo-ruta .small { color: var(--brand); }
+.saldo-ruta.slut { border-color: var(--warn); background: rgba(251, 191, 36, .08); }
+.saldo-ruta.slut b { font-size: 17px; color: var(--warn); }
+.saldo-ruta.slut .small { color: var(--warn); }
 .val-knappar { display: grid; gap: 8px; margin-top: 4px; }
 .val-knappar .film { justify-self: center; }
 .logg { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 0; }

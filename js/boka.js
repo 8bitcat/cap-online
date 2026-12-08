@@ -84,6 +84,19 @@ export async function hamtaMina(tvinga = false, bakgrund = false) {
   return mina;
 }
 export const minaNu = () => mina;
+// Pass kvar hos Haris, som ruta på startsidan och spelarkortet (Haris 2026-12-08: en klient hittade inte hur många
+// pass han hade kvar, och tittade på "pass loggade" som är egna träningar). Bara för familjer med paket eller pott.
+export function passKvarRuta() {
+  const m = mina;
+  if (!m.hamtat || (!m.paket?.length && !m.pott)) return '';
+  const paketKvar = (m.paket || []).reduce((n, p) => n + (p.kvar || 0), 0);
+  const bokade = (m.paket || []).reduce((n, p) => n + (p.bokade || 0), 0);
+  const pott = m.pott;
+  const kvar = paketKvar + (pott?.passKvar || 0);
+  if (!kvar) return `<a class="saldo-ruta slut" href="#/mina-pass"><span><b>Inga pass kvar</b> hos Haris</span><span class="small">${m.betalning?.paket?.length ? 'Köp nya ›' : 'Mina pass ›'}</span></a>`;
+  const text = pott && !paketKvar ? `<b>${esc(kr(pott.saldo))}</b> i potten · ${pott.passKvar} pass kvar hos Haris` : `<b>${kvar}</b> ${kvar === 1 ? 'pass' : 'pass'} kvar hos Haris${bokade ? ` · ${bokade} redan ${bokade === 1 ? 'bokat' : 'bokade'}` : ''}`;
+  return `<a class="saldo-ruta" href="#/mina-pass"><span>${text}</span><span class="small">Mina pass ›</span></a>`;
+}
 // ⇄ till föräldern: hämta tiderna och bokningarna på nytt, Haris kan just ha öppnat en vecka
 export function veckorGlom() { data.hamtat = 0; mina.hamtat = 0; }
 

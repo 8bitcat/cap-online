@@ -3,6 +3,15 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-08 – pass kvar hos Haris på startsidan, "egna träningar"
+
+- **Varför** (Haris: en klient kunde inte se i appen hur många pass han hade kvar, och Haris hittade det inte heller.
+  De läste "0 pass loggade" på spelarkortet, som räknar egna träningar). Antalet stod bara under Med Haris och Mina pass.
+- **Vad:** en ruta på startsidan och spelarkortet, "N pass kvar hos Haris" (paket + pott), eller "Inga pass kvar hos
+  Haris" i gult när det är slut. Rutan leder till Mina pass och står "Köp nya" bara om Haris har paket att köpa i appen.
+  Familjer utan paket eller pott ser ingen ruta. "pass loggade" heter nu "egna träningar".
+- **Test:** `tools/passkvar-test.js`.
+
 ## 2026-12-07 – klockan: olästa notiser, listan, siffran på appikonen
 
 - **Varför** (Haris: "en röd prick när jag har skickat meddelande … när man läst infon så går pricken bort". Carl: "klockan ska visa ett nummer med alla notiser, en röd badge på appen om man har olästa notiser … trycker man på notisen … ska man hamna direkt där").
