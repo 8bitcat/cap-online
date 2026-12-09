@@ -63,6 +63,22 @@ const UT = process.env.UT || __dirname;
   const rader2 = await a.$$eval('.media-rad', es => es.map(e => e.textContent.replace(/\s+/g, ' ')));
   koll('passet visar båda som uppladdade', rader2.every(t => t.includes('uppladdad') && !t.includes('väntar')), rader2.join(' | '));
 
+  // Haris 2026-12-09: passet sparades från ett gammalt formulär utan filmerna, och tappade dem
+  const gammalKopia = { ...pl, block: pl.block.map(b => ({ ...b, media: [] })), media: [] };
+  const sparad = (await adm('PUT', `/admin/plan/${pl.id}`, gammalKopia)).plan;
+  koll('spara från en gammal kopia tar inte bort filmerna', sparad.block[0].media.length === 2 && sparad.block[0].media.every(m => m.url), JSON.stringify(sparad.block[0].media.map(m => m.id)));
+  // tappade filmer (redan borttagna ur passet) kommer tillbaka från klientens filmlista
+  const pl4 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Leo', titel: 'Pass utan filmlista', datum: '2026-12-08', block: [{ id: 'blk9', typ: 'ovning', titel: 'Avslut', media: [] }] })).plan;
+  for (const id of ['mtappad1', 'mtappad2']) await adm('POST', `/admin/klient/${kid}/media`, { id, typ: 'video', url: `${API}/media/klient/${kid}/${id}.mp4`, key: `klient/${kid}/${id}.mp4`, namn: `${id}.mp4`, planId: pl4.id, blockId: 'blk9', t: new Date().toISOString() });
+  const lista = (await adm('GET', '/admin/planer')).planer.find(x => x.id === pl4.id);
+  koll('passlistan fyller i filmer som tappats', lista.block[0].media.length === 2, JSON.stringify(lista.block[0].media.map(m => m.id)));
+  const en = (await adm('GET', `/admin/plan/${pl4.id}`)).plan;
+  koll('ett enskilt pass fyller också i dem', en.block[0].media.length === 2);
+  const kl = await adm('GET', `/admin/klient/${kid}`);
+  koll('klientsidans pass fyller också i dem', kl.planer.find(x => x.id === pl4.id)?.block[0].media.length === 2);
+  await a.goto(base + `index.html#/admin/pass/${pl4.id}/kor`); await a.reload({ waitUntil: 'load' }); await a.waitForSelector('.media-rad', { timeout: 15000 });
+  koll('kör-läget visar de tappade filmerna igen', (await a.$$('.media-rad')).length === 2);
+
   await adm('DELETE', `/admin/klient/${kid}`);
   koll('inga sidfel', !errs.length, errs.join(' | '));
   console.log(fel ? `${fel} FEL` : 'ALLT GRÖNT');

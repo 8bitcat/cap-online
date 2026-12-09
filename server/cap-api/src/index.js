@@ -803,7 +803,7 @@ function renBlock(b) {
     fardighet: ren(b.fardighet, 40), mal: Math.max(0, Math.round(+b.mal || 0)),
     tider: (Array.isArray(b.tider) ? b.tider : []).slice(0, 20).map(t => ({ sek: Math.max(0, Math.round((+t.sek || 0) * 10) / 10), t: ren(t.t, 30) })),
     film: b.film && typeof b.film === 'object' ? { namn: ren(b.film.namn, 60), url: ren(b.film.url, 400), poster: ren(b.film.poster, 400), t: ren(b.film.t, 30), filmId: ren(b.film.filmId, 40) } : null,
-    media: (Array.isArray(b.media) ? b.media : []).slice(0, 12).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), poster: ren(m.poster, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
+    media: (Array.isArray(b.media) ? b.media : []).slice(0, 80).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), poster: ren(m.poster, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
     kommentar: ren(b.kommentar, 600), klar: !!b.klar,
     ovningId: ren(b.ovningId, 40), // övningen i övningsbanken blocket kom från (filmklippet i kör-läget)
   };
@@ -816,8 +816,37 @@ function renBlock(b) {
   }
   return ut;
 }
+// Inspelningar försvinner aldrig när passet sparas (Haris 2026-12-09: passet sparades från ett gammalt formulär och
+// tappade 32 filmer). Det som fanns förut och saknas i det som sparas läggs tillbaka, per block och för hela passet.
+const slaIhop = (nya, gamla) => [...nya, ...(gamla || []).filter(g => g.id && !nya.some(n => n.id === g.id))];
+function behallMedia(plan, gammal) {
+  if (!gammal?.block) return plan;
+  for (const b of plan.block) { const g = gammal.block.find(x => x.id === b.id); if (g) b.media = slaIhop(b.media, g.media); }
+  plan.media = slaIhop(plan.media, gammal.media);
+  return plan;
+}
+// Passets inspelningar ur klientens filmlista (med:<id>, planId/blockId): fyller i det passet saknar, så att filmer som
+// tappats eller laddats upp i efterhand syns i passet utan att något rättas för hand
+function fyllPlanMedia(plan, med) {
+  for (const m of med || []) {
+    if (m.planId !== plan.id || !m.id) continue;
+    const b = m.blockId ? plan.block.find(x => x.id === m.blockId) : null;
+    const lista = b ? (b.media = b.media || []) : (plan.media = plan.media || []);
+    const x = lista.find(y => y.id === m.id);
+    if (x) { if (!x.url && m.url) { x.url = m.url; delete x.lokal; } }
+    else lista.push({ id: m.id, typ: m.typ === 'audio' ? 'audio' : 'video', url: m.url || '', poster: m.poster || '', namn: m.namn || '', t: m.t || '' });
+  }
+  for (const b of plan.block) b.media?.sort((a, c) => (a.t || '').localeCompare(c.t || ''));
+  return plan;
+}
+async function planerMedMedia(env, planer) {
+  const uids = [...new Set(planer.map(x => x.uid).filter(Boolean))];
+  const med = Object.fromEntries(await Promise.all(uids.map(async u => [u, (await env.DB.get(`med:${u}`, 'json')) || []])));
+  for (const pl of planer) fyllPlanMedia(pl, med[pl.uid]);
+  return planer;
+}
 function renPlan(d, gammal = {}) {
-  return {
+  return behallMedia({
     id: gammal.id, skapad: gammal.skapad || nu(), uppdaterad: nu(),
     uid: ren(d.uid, 40) || gammal.uid || '', barn: ren(d.barn, 40), titel: ren(d.titel, 80) || 'Pass med Haris',
     datum: /^\d{4}-\d{2}-\d{2}$/.test(String(d.datum || '')) ? d.datum : (gammal.datum || idag()),
@@ -825,10 +854,10 @@ function renPlan(d, gammal = {}) {
     block: (Array.isArray(d.block) ? d.block : []).slice(0, 40).map(renBlock),
     delad: !!d.delad, anteckning: ren(d.anteckning, 1000),
     // ljud eller film för hela passet, t.ex. Haris röst om känslan från passet (Carl 2026-11-24)
-    media: (Array.isArray(d.media) ? d.media : []).slice(0, 6).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
+    media: (Array.isArray(d.media) ? d.media : []).slice(0, 20).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
     // kommentarerna (Haris och föräldern) ändras bara genom /svar, aldrig genom att passet sparas
     svar: gammal.svar || [],
-  };
+  }, gammal);
 }
 const renSvar = (d, av, namn) => ({ id: nyttId('s'), blockId: ren(d.blockId, 20), av, namn: ren(namn, 60), text: ren(d.text, 1000), t: nu() });
 // Stigens listor från admin: bara kända fält
@@ -1313,7 +1342,7 @@ export default {
       // syskon: varje barns nivå, bedömningar och filmer för sig, passen och notiserna för hela familjen
       const fam = kRad?.syskon?.length ? await familj(env, kRad) : [];
       const famIds = fam.length ? fam.map(x => x.id) : [user.uid];
-      const planer = (await hamtaAlla(env, 'plan:')).filter(x => famIds.includes(x.uid) && x.delad).sort((a, b) => b.datum.localeCompare(a.datum));
+      const planer = await planerMedMedia(env, (await hamtaAlla(env, 'plan:')).filter(x => famIds.includes(x.uid) && x.delad).sort((a, b) => b.datum.localeCompare(a.datum)));
       const klient = kRad ? publikKlient(kRad) : null;
       if (klient && fam.length > 1) klient.notiser = fam.flatMap(x => x.notiser || []).sort((a, b) => a.t.localeCompare(b.t)).slice(-60);
       // Haris meddelanden till alla, de som kom efter att familjen lades in
@@ -1670,7 +1699,7 @@ export default {
           const cfgK = await hamtaBetalning(env);
           const fam = k.huvud || k.syskon?.length ? await familj(env, k) : [];
           const bk = fam[0] || k;
-          return svar({ ok: true, klient: publikKlient(k), pott: pottSaldo(bk, veckor, cfgK), bokningar: bokningarFor(veckor, k.id), planer: planer.filter(x => x.uid === k.id).sort((a, b) => (b.datum + b.uppdaterad).localeCompare(a.datum + a.uppdaterad)),
+          return svar({ ok: true, klient: publikKlient(k), pott: pottSaldo(bk, veckor, cfgK), bokningar: bokningarFor(veckor, k.id), planer: planer.filter(x => x.uid === k.id).map(x => fyllPlanMedia(x, media)).sort((a, b) => (b.datum + b.uppdaterad).localeCompare(a.datum + a.uppdaterad)),
             familj: fam.map(x => ({ id: x.id, barn: x.barn, efternamn: x.efternamn, fodd: x.fodd, huvud: !x.huvud })), huvudPris: bk.pris ?? null,
             // syskon (Haris 2026-11-24: "det finns inte likadana funktioner på profilerna"): inloggningen och köpen är
             // familjens och ligger på huvudklienten; syskonets sida visar och ändrar dem där
@@ -2224,6 +2253,7 @@ export default {
       // Haris pass per spelare
       if (p === '/admin/planer' && req.method === 'GET') {
         const [planer, anvandare, klienter] = await Promise.all([hamtaAlla(env, 'plan:'), hamtaAlla(env, 'user:'), hamtaKlienter(env)]);
+        await planerMedMedia(env, planer);
         planer.sort((a, b) => (b.datum + b.uppdaterad).localeCompare(a.datum + a.uppdaterad));
         return svar({ ok: true, planer, anvandare: anvandare.map(u => ({ uid: u.uid, email: u.email, namn: u.namn, barn: u.barn })),
           klienter: klienter.map(k => ({ id: k.id, barn: k.barn, foralder: k.foralder, telefon: k.telefon, niva: k.niva, position: k.position })).sort((a, b) => (a.barn || '').localeCompare(b.barn || '', 'sv')) });
@@ -2383,10 +2413,10 @@ export default {
       if (mpl && (req.method === 'PUT' || req.method === 'DELETE' || req.method === 'GET')) {
         const gammal = await env.DB.get(`plan:${mpl[1]}`, 'json');
         if (!gammal) return fel('passet finns inte', 404);
-        if (req.method === 'GET') return svar({ ok: true, plan: gammal });
+        if (req.method === 'GET') return svar({ ok: true, plan: (await planerMedMedia(env, [gammal]))[0] });
         if (req.method === 'DELETE') { await env.DB.delete(`plan:${mpl[1]}`); return svar({ ok: true }); }
         const d = await json(); if (!d) return fel('trasig JSON');
-        const plan = renPlan(d, gammal);
+        const plan = renPlan(d, (await planerMedMedia(env, [gammal]))[0]);
         await env.DB.put(`plan:${plan.id}`, JSON.stringify(plan));
         if (plan.delad && !gammal.delad) { const kl = await hamtaKlient(env, plan.uid); if (kl) { tillKlient(kl, 'utveckling', 'Passet från Haris', `Haris har delat passet "${plan.titel}" med tider, filmer och kommentarer.`, `/med-haris/${plan.id}`); await sparaKlient(env, kl); } }
         return svar({ ok: true, plan });
