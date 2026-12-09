@@ -14,6 +14,7 @@ import { notisStod, pushStod, pushSatt } from './notiser.js';
 import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js';
 import { blockFranMina } from './block.js';
 import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js';
+import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAG = ['', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag', 'Söndag'];
@@ -70,7 +71,7 @@ export async function hamtaVeckor(tvinga = false, bakgrund = false) {
   const start = Date.now();
   const r = await api.get('/veckor', token());
   if (bakgrund && andrad >= start) return data;
-  if (r.ok) data = { nu: r.nu, veckor: r.veckor, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, familj: r.familj || [], hamtat: Date.now() };
+  if (r.ok) data = { nu: r.nu, veckor: r.veckor, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, saldo: r.saldo || null, familj: r.familj || [], hamtat: Date.now() };
   return data;
 }
 export async function hamtaMina(tvinga = false, bakgrund = false) {
@@ -79,7 +80,7 @@ export async function hamtaMina(tvinga = false, bakgrund = false) {
   const start = Date.now();
   const r = await api.get('/mina', token());
   if (bakgrund && andrad >= start) return mina;
-  if (r.ok) mina = { foraldrar: r.foraldrar || [], bokningar: r.bokningar, planer: r.planer, klient: r.klient || null, bedomningar: r.bedomningar || [], media: r.media || [], familj: r.familj || [], kalFeed: r.kalFeed || null, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, staende: r.staende || [], onskningar: r.onskningar || [], notisSett: r.notisSett || '', hamtat: Date.now() };
+  if (r.ok) mina = { foraldrar: r.foraldrar || [], bokningar: r.bokningar, planer: r.planer, klient: r.klient || null, bedomningar: r.bedomningar || [], media: r.media || [], familj: r.familj || [], kalFeed: r.kalFeed || null, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, saldo: r.saldo || null, staende: r.staende || [], onskningar: r.onskningar || [], notisSett: r.notisSett || '', hamtat: Date.now() };
   if (r.ok) { sattRestid(r.klient?.installningar?.restid); synkaKalender(); blockFranMina(r); document.dispatchEvent(new CustomEvent('cap:mina')); }
   return mina;
 }
@@ -88,6 +89,7 @@ export const minaNu = () => mina;
 // pass han hade kvar, och tittade på "pass loggade" som är egna träningar). Bara för familjer med paket eller pott.
 export function passKvarRuta() {
   const m = mina;
+  if (m.hamtat && m.saldo) return saldoRuta(m.saldo); // saldo i pass (Haris 2026-12-09)
   if (!m.hamtat || (!m.paket?.length && !m.pott)) return '';
   const paketKvar = (m.paket || []).reduce((n, p) => n + (p.kvar || 0), 0);
   const bokade = (m.paket || []).reduce((n, p) => n + (p.bokade || 0), 0);
@@ -186,6 +188,7 @@ export function bokaPage(v) {
       <p class="small muted" style="margin:2px 0 10px">Då ser du direkt när det går att boka, och du får en påminnelse dagen före och när det är dags att åka.</p>
       <div class="btn-row two" style="margin:0"><button class="btn grad" data-action="boka-notis">Slå på notiser</button><button class="btn secondary" data-action="boka-notis-nej">Inte nu</button></div>
     </div>` : ''}
+    ${data.saldo ? saldoRuta(data.saldo) : ''}
     ${data.pott ? `<a class="saldo-ruta" href="#/mina-pass"><span><b>${esc(kr(data.pott.saldo))}</b> i potten · ${data.pott.passKvar} pass kvar</span><span class="small">Historik ›</span></a>` : ''}
     ${(data.paket || []).length ? `<a class="saldo-ruta" href="#/mina-pass"><span><b>${(data.paket || []).reduce((n, p) => n + p.kvar, 0)}</b> pass kvar</span><span class="small">Mina pass och historik ›</span></a>` : ''}
     <p class="muted small">Tryck på en ledig tid så hålls den i 60 sekunder åt dig. Bekräfta innan tiden går ut. Röda tider är redan bokade. Avboka senast 24 timmar före, annars räknas passet.${aktivtPaket() || pottRacker() ? ` När du bokar väljer du om passet ${aktivtPaket() ? 'tas från dina pass' : 'betalas ur potten'} eller med Swish.` : bet ? ` Ett pass kostar ${esc(kr(bet.pris))} och betalas med Swish.${bet.paket?.length ? ' Paket med fler pass finns längre ner.' : ''}` : ''}</p>
@@ -511,6 +514,7 @@ export function minaPassPage() {
   if (!token()) return `<section class="empty"><p class="muted">Logga in för att se dina pass.</p><a class="btn grad" href="#/login">Logga in</a></section>`;
   if (!mina.hamtat) { hamtaMina().then(ui.kvar()); return `<section class="empty"><p class="muted">Hämtar dina pass…</p></section>`; }
   if (Date.now() - mina.hamtat > 15000) { const om = ui.kvar(); hamtaMina(true, true).then(om); }
+  if (mina.saldo) return minaSaldoPage();
   const k = mina.klient, paket = mina.paket || [], logg = (k?.passLogg || []).slice().reverse(), pott = mina.pott;
   const kvar = paket.reduce((n, p) => n + p.kvar, 0) + (pott?.passKvar || 0);
   return `
@@ -524,6 +528,21 @@ export function minaPassPage() {
   <section><h2>Potten</h2>${pott.bokade?.length ? `<p class="small muted" style="margin:0 0 4px">Bokat, dras när passet körts: ${pott.bokade.map(b => `${esc(b.text.replace(/^Pass /, ''))} (${esc(kr(-b.belopp))})`).join(' · ')}</p>` : ''}${pott.historik?.length ? pottLista(pott.historik) : '<p class="small muted">Inget har dragits än.</p>'}</section>` : ''}
   ${paket.length ? `<section>${paket.slice().reverse().map(paketKort).join('')}</section>` : ''}
   <section><h2>Historik</h2>${logg.length ? loggLista(logg) : '<p class="small muted">Inget har hänt än. När Haris lägger in pass eller du bokar syns det här.</p>'}</section>`;
+}
+
+// Mina pass med saldo i pass: hur många som är kvar, vilka som är bokade och allt som hänt
+function minaSaldoPage() {
+  const k = mina.klient, sd = mina.saldo, hist = saldoHistorik(sd);
+  const kommande = (sd.pass || []).filter(p => !p.kord && !p.inteAv);
+  return `
+  <a class="back" href="#/boka">‹ Med Haris</a>
+  <section>
+    <div class="eyebrow">Mina pass${k?.barn ? ` · ${esc(k.barn)}` : ''}</div>
+    <h1 class="${sd.kvar <= 0 ? 'saldo-slut' : ''}">${esc(saldoRubrik(sd.kvar))}</h1>
+    <p class="small muted">${saldoForklaring}${sd.kvar <= 0 ? ' Prata med Haris när ni vill köpa fler pass.' : ''}</p>
+  </section>
+  ${kommande.length ? `<section><h2>Bokade</h2><ul class="list small">${kommande.map(p => `<li class="row"><span class="grow"><b>${esc(p.text.replace(/^Pass /, ''))}</b>${p.barn ? ` · ${esc(p.barn)}` : ''}<div class="muted">dras när passet körts</div></span></li>`).join('')}</ul></section>` : ''}
+  <section><h2>Historik</h2>${hist.length ? loggLista(hist) : '<p class="small muted">Inget har hänt än.</p>'}</section>`;
 }
 
 export function medHarisPage(id) {

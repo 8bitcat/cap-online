@@ -57,7 +57,7 @@ function siffror(per, k) {
     paket: pass.filter(p => p.typ === 'paket').length, pott: pass.filter(p => p.typ === 'pott').length, swish: pass.filter(p => p.typ === 'swish').length,
     obetalda: pass.filter(p => !p.betald && p.dag < d.idag).length,
     nyaKunder: kunder.length, nyaFamiljer: kunder.filter(x => x.familj).length, kundLista: kunder,
-    intakter, avbokade: d.avbokade.filter(i).length,
+    intakter, avbokade: d.avbokade.filter(i).length, pafyllt: (d.pafyllt || []).filter(x => i(x.dag)).reduce((n, x) => n + x.antal, 0),
     belaggning: pass.length + lediga ? Math.round(100 * pass.length / (pass.length + lediga)) : null,
     aktiva: new Set(pass.map(p => p.uid)).size,
   };
@@ -75,7 +75,7 @@ export function statistikView() {
   if (!st.data) return `<section class="panel"><p class="muted" style="margin:0">${st.fel ? esc(st.fel) : 'Räknar ihop…'}</p></section>`;
   const { per } = st, idag = st.data.idag;
   const vald = periodFran(per, idag, st.steg), fore = periodFran(per, idag, st.steg - 1);
-  const s = siffror(per, vald), f = siffror(per, fore);
+  const s = siffror(per, vald), f = siffror(per, fore), sl = !!st.data.saldoLage; // saldo i pass: inga kronor (Haris 2026-12-09)
   const ar = per === 'dag' ? 'I dag' : per === 'vecka' ? 'Denna vecka' : 'Denna månad';
   const stapelNycklar = Array.from({ length: ANTAL[per] }, (_, n) => periodFran(per, idag, st.steg - ANTAL[per] + 1 + n));
   const rader = stapelNycklar.map(k => ({ k, ...siffror(per, k) }));
@@ -93,7 +93,7 @@ export function statistikView() {
   <section class="stats st-rutor">
     ${ruta(s.pass, `pass${s.kord && s.kord < s.pass ? ` · ${s.kord} körda` : ''}`, jamfor(s.pass, f.pass))}
     ${ruta(s.nyaKunder, 'nya kunder', jamfor(s.nyaKunder, f.nyaKunder))}
-    ${ruta(esc(kr(s.intakter)), 'intäkter', jamfor(s.intakter, f.intakter, kr))}
+    ${sl ? ruta(s.pafyllt, 'pass påfyllda', jamfor(s.pafyllt, f.pafyllt)) : ruta(esc(kr(s.intakter)), 'intäkter', jamfor(s.intakter, f.intakter, kr))}
     ${ruta(s.belaggning == null ? '–' : `${s.belaggning} %`, 'av öppna tider bokade', s.belaggning == null || f.belaggning == null ? '' : jamfor(s.belaggning, f.belaggning, x => `${x} %-enheter`))}
   </section>
   <section class="panel">
@@ -109,15 +109,15 @@ export function statistikView() {
   <section class="panel">
     <h3 style="margin-top:0">${esc(namn(per, vald))}</h3>
     <ul class="checks small st-lista">
-      <li><b>${s.pass}</b> pass med <b>${s.barn}</b> ${s.barn === 1 ? 'barn' : 'barn'} och <b>${s.aktiva}</b> ${s.aktiva === 1 ? 'kund' : 'olika kunder'}${s.pass ? ` · ${s.paket} ur paket, ${s.pott} ur potten, ${s.swish} med Swish` : ''}</li>
+      <li><b>${s.pass}</b> pass med <b>${s.barn}</b> ${s.barn === 1 ? 'barn' : 'barn'} och <b>${s.aktiva}</b> ${s.aktiva === 1 ? 'kund' : 'olika kunder'}${s.pass && !sl ? ` · ${s.paket} ur paket, ${s.pott} ur potten, ${s.swish} med Swish` : ''}</li>
       <li><b>${s.nyaKunder}</b> nya ${s.nyaKunder === 1 ? 'kund' : 'kunder'}${s.nyaKunder ? ` (${s.nyaFamiljer} nya familjer): ${s.kundLista.map(x => esc(x.barn)).join(', ')}` : ''}</li>
-      <li><b>${esc(kr(s.intakter))}</b> in: Swish-pass, paket köpta i appen och insättningar i potten</li>
-      <li><b>${s.avbokade}</b> ${s.avbokade === 1 ? 'avbokning' : 'avbokningar'}${s.obetalda ? ` · <span style="color:var(--warn)">${s.obetalda} körda pass inte markerade som betalda</span>` : ''}</li>
+      ${sl ? `<li><b>${s.pafyllt}</b> pass påfyllda hos kunderna</li>` : `<li><b>${esc(kr(s.intakter))}</b> in: Swish-pass, paket köpta i appen och insättningar i potten</li>`}
+      <li><b>${s.avbokade}</b> ${s.avbokade === 1 ? 'avbokning' : 'avbokningar'}${s.obetalda && !sl ? ` · <span style="color:var(--warn)">${s.obetalda} körda pass inte markerade som betalda</span>` : ''}</li>
     </ul>
   </section>
   <details class="panel st-tabell"><summary>Visa som tabell</summary>
-    <table><thead><tr><th>Period</th><th>Pass</th><th>Nya kunder</th><th>Intäkter</th><th>Bokat</th></tr></thead>
-    <tbody>${rader.slice().reverse().map(r => `<tr${r.k === vald ? ' class="vald"' : ''}><td>${esc(namn(per, r.k))}</td><td>${r.pass}</td><td>${r.nyaKunder}</td><td>${esc(kr(r.intakter))}</td><td>${r.belaggning == null ? '–' : r.belaggning + ' %'}</td></tr>`).join('')}</tbody></table>
+    <table><thead><tr><th>Period</th><th>Pass</th><th>Nya kunder</th><th>${sl ? 'Påfyllda' : 'Intäkter'}</th><th>Bokat</th></tr></thead>
+    <tbody>${rader.slice().reverse().map(r => `<tr${r.k === vald ? ' class="vald"' : ''}><td>${esc(namn(per, r.k))}</td><td>${r.pass}</td><td>${r.nyaKunder}</td><td>${sl ? r.pafyllt : esc(kr(r.intakter))}</td><td>${r.belaggning == null ? '–' : r.belaggning + ' %'}</td></tr>`).join('')}</tbody></table>
   </details>`;
 }
 

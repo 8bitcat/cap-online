@@ -966,3 +966,27 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .st-tabell th, .st-tabell td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .st-tabell th:first-child, .st-tabell td:first-child { text-align: left; }
 .st-tabell tr.vald td { color: var(--brand); font-weight: 700; }
+.saldo-slut { color: var(--warn); }
+/* Saldo i pass (Admin → klient) */
+.saldo-tal { font-size: 15px; margin: 4px 0 10px; color: var(--muted); }
+.saldo-tal b { font-size: 40px; font-weight: 800; color: var(--brand); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.saldo-tal.saldo-slut b { color: var(--warn); }
+.saldo-knappar { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; }
+.saldo-knappar .btn { padding-inline: 14px; }
+.idag-inteav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px; }
+/* Filmerna i mappar per pass (Haris 2026-12-09: "dagens datum - tema") */
+.mapp-lista-pass { display: grid; gap: 8px; }
+@media (min-width: 900px) { .mapp-lista-pass.bred { grid-template-columns: 1fr 1fr; } }
+.mapp-kort { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.mapp-kort:hover, .mapp-kort:focus-visible { border-color: var(--brand-deep); }
+.mapp-ikon { font-size: 24px; }
+.mapp-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mapp-text small { color: var(--muted); }
+.mapp-pil { color: var(--brand); font-size: 22px; }
+.mapp-moment { margin: 16px 0 6px; font-size: 15px; }
+.mapp-lista { display: grid; gap: 6px; }
+.mapp-rad { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.mapp-rad .grow { flex: 1; min-width: 0; }
+.mapp-spelare { margin: 2px 0 8px; }
+.mapp-spelare video { width: 100%; max-height: 60vh; border-radius: 10px; background: #000; }
+.mapp-spelare audio { width: 100%; }

@@ -3,6 +3,7 @@
 const { chromium, devices } = require('playwright');
 const http = require('http');
 const path = require('path');
+const SALDO = /const SALDO_LAGE = true/.test(require('fs').readFileSync(path.join(__dirname, '../server/cap-api/src/index.js'), 'utf8')); // saldo: inget pris eller paket på bokningen
 const base = 'http://127.0.0.1:8808/';
 const API = 'http://127.0.0.1:8787';
 const UT = process.env.UT || __dirname;
@@ -46,10 +47,10 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.click('form[data-form=klient-staende] button[type=submit]');
   await a.waitForSelector('#staende .note', { timeout: 10000 }).catch(() => {});
   const panel = await a.textContent('#staende').catch(() => '');
-  koll('kundsidan: Varje tisdag 17:00, bokad i två veckor', /Varje tisdag 17:00/.test(panel) && (panel.match(/tis \d+ \w+ kl 17:00/g) || []).length === 2, panel.replace(/\s+/g, ' ').slice(0, 220));
+  koll('kundsidan: Varje tisdag 17:00, bokad i två veckor', /Varje tisdag 17:00/.test(panel) && (panel.match(/tis \d+ \w+ kl 17:00/g) || []).length === 2, panel.replace(/\s+/g, ' ').slice(0, 600));
   await a.screenshot({ path: path.join(UT, 'staende-1-kundsida.png'), fullPage: false });
   const t1 = await tid(V1), t2 = await tid(V2);
-  koll('båda veckorna bokade åt Ella, ur paketet', t1?.bokad?.uid === ella && t2?.bokad?.uid === ella && !!t1.bokad.staende && !!t1.bokad.paket, JSON.stringify(t1?.bokad || {}).slice(0, 120));
+  koll('båda veckorna bokade åt Ella, ur paketet', t1?.bokad?.uid === ella && t2?.bokad?.uid === ella && !!t1.bokad.staende && (SALDO ? !t1.bokad.paket : !!t1.bokad.paket), JSON.stringify(t1?.bokad || {}).slice(0, 120));
   koll('föräldern får «Er stående tid är bokad»', pushLogg.filter(x => x.title === 'Er stående tid är bokad').length === 2, pushLogg.map(x => x.title).join(' | '));
 
   // ---- en ny vecka läggs ut: den stående tiden bokas innan veckan öppnas ----

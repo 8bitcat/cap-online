@@ -18,7 +18,7 @@ function hamta() {
   if (st.hamtar) { st.igen = true; return; } // en hämtning pågår redan: gör en till när den är klar
   st.hamtar = true; st.igen = false;
   const forut = JSON.stringify(st.pass);
-  api.admin.get('/admin/idag').then(r => { if (r.ok) { st.pass = r.pass; st.idag = r.idag; st.hamtat = Date.now(); } })
+  api.admin.get('/admin/idag').then(r => { if (r.ok) { st.pass = r.pass; st.idag = r.idag; st.saldoLage = !!r.saldoLage; st.hamtat = Date.now(); } })
     .finally(() => { st.hamtar = false; if (st.igen) { hamta(); return; } if (/^#\/admin(\/idag)?$/.test(location.hash) && JSON.stringify(st.pass) !== forut) { ritarOm = true; try { ui.route(); } finally { ritarOm = false; } } });
 }
 function dagRubrik(d) {
@@ -31,10 +31,11 @@ function dagRubrik(d) {
 export function idagView() {
   if (!ritarOm) hamta(); // visar det senaste direkt och ritar om när svaret kommer
   if (!st.hamtat) return `<section class="panel"><p class="muted" style="margin:0">Hämtar dagens pass…</p></section>`;
-  const kommande = st.pass.filter(p => p.datum >= st.idag), tidigare = st.pass.filter(p => p.datum < st.idag && p.barn.some(b => !b.plan?.delad));
+  const kommande = st.pass.filter(p => p.datum >= st.idag), tidigare = st.pass.filter(p => p.datum < st.idag && (st.saldoLage || p.barn.some(b => !b.plan?.delad)));
   const dagar = [...new Set(kommande.map(p => p.datum))];
   const passKort = p => `<div class="panel idag-pass">
-    <div class="section-head"><b>${esc(p.start)}–${esc(p.slut)}</b><span class="small muted">${esc(p.plats)}</span></div>
+    <div class="section-head"><b>${esc(p.start)}–${esc(p.slut)}${p.datum < st.idag ? ` <span class="small muted">${esc(dagRubrik(p.datum))}</span>` : ''}</b><span class="small muted">${esc(p.plats)}</span></div>
+    ${st.saldoLage && p.kord ? `<div class="idag-inteav small">${p.inteAv ? '<span style="color:var(--warn)">Blev inte av, dras inte från saldot</span>' : '<span class="muted">Passet har dragits från saldot</span>'} <button class="film" data-action="idag-inteav" data-v="${p.v}" data-slot="${p.slot}" ${p.inteAv ? '' : 'data-inte="1"'}>${p.inteAv ? 'Ångra, blev av' : 'Blev inte av'}</button></div>` : ''}
     ${p.barn.map(b => `<div class="idag-barn">
       <span class="grow"><b>${esc(b.barn || 'Bokad')}</b>${b.niva ? ` <span class="small muted">nivå ${b.niva}</span>` : ''}
         ${b.plan ? `<div class="small muted">${esc(b.plan.titel)} · ${b.plan.klara} av ${b.plan.block} klara${b.plan.filmer ? ` · ${b.plan.filmer} inspelningar` : ''}${b.plan.delad ? ' · <span style="color:var(--brand)">delat</span>' : ''}</div>` : ''}</span>
@@ -48,7 +49,7 @@ export function idagView() {
     <p class="small muted" style="margin-top:0">Varje bokning får ett eget pass. Det som filmas, spelas in och mäts i passet sparas på barnet och den dagen. «Kör direkt» startar standardpasset med samtal före, konbana, dagens moment och samtal efter.</p>
     ${dagar.length ? dagar.map(d => `<div class="idag-dag"><h2 style="margin:0">${esc(dagRubrik(d))}</h2>${kommande.filter(p => p.datum === d).map(passKort).join('')}</div>`).join('')
       : '<section class="empty"><p class="muted">Inga bokade pass den närmaste veckan.</p><a class="btn secondary" href="#/admin/tider">Till Tider</a></section>'}
-    ${tidigare.length ? `<div class="idag-dag"><h2 style="margin:0">Inte delade än</h2><p class="small muted" style="margin:4px 0 0">Pass från de senaste dagarna som inte är delade med föräldern.</p>${tidigare.map(passKort).join('')}</div>` : ''}
+    ${tidigare.length ? `<div class="idag-dag"><h2 style="margin:0">${st.saldoLage ? 'Senaste dagarna' : 'Inte delade än'}</h2><p class="small muted" style="margin:4px 0 0">${st.saldoLage ? 'Pass från de senaste dagarna. Blev ett pass inte av trycker du på Blev inte av, så dras det inte från saldot.' : 'Pass från de senaste dagarna som inte är delade med föräldern.'}</p>${tidigare.map(passKort).join('')}</div>` : ''}
   </section>`;
 }
 
@@ -57,6 +58,12 @@ export async function idagAction(action, el) {
   if (action === 'idag-planera') {
     passFranBokning({ uid: d.uid, barn: d.barn, datum: d.datum, bokning });
     ui.go(`/admin/pass/ny/${d.uid}`); return true;
+  }
+  if (action === 'idag-inteav') {
+    el.disabled = true;
+    const r = await api.admin.post('/admin/bokning/inteav', { v: d.v, slot: d.slot, inteAv: !!d.inte });
+    if (r.ok) { const p = st.pass.find(x => x.v === d.v && x.slot === d.slot); if (p) p.inteAv = r.inteAv; ui.klientAndrad?.(); ui.toast(r.inteAv ? 'Passet blev inte av och dras inte' : 'Passet dras igen'); } else { el.disabled = false; ui.toast(`Gick inte: ${r.fel}`); }
+    ui.route(); return true;
   }
   if (action === 'idag-kor') {
     el.disabled = true;

@@ -2,6 +2,7 @@
 // marknadsföring". Haris märker de bästa med ⭐, laddar ner dem, jämför första och senaste filmen av en bedömning
 // och tar bort gamla filmer när lagringen börjar bli full (gratis upp till 10 GB, uppladdningar stoppas vid 9 GB).
 // Samtycke till marknadsföring sköter Haris själv med föräldrarna (Carl 2026-11-24).
+import { passMappar, mappKort, mappInnehall } from './passmappar.js';
 import { api } from './api.js';
 import { filmMedTid, jamforHtml, fmtSek, fmtDag } from './passfilm.js';
 
@@ -71,7 +72,21 @@ export function filmbankView() {
     <div class="chips">${[['alla', 'Alla'], ['marknad', '⭐ Marknadsföring'], ['bed', '⏱ Med tid'], ['ljud', '🎙 Ljud'], ['telefon', 'På telefonen']].map(([k, t]) => `<button class="chip ${st.filter === k ? 'brand on' : ''}" data-action="fb-filter" data-f="${k}">${t}</button>`).join('')}</div>
     ${barnLista.length > 1 ? `<div class="field" style="margin:10px 0 0"><select data-action-change="fb-barn" id="fbBarn"><option value="">Alla barn</option>${barnLista.map(([id, n]) => `<option value="${id}" ${st.barn === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
   </section>
-  <section>${synliga.length ? `<div class="fb-lista">${synliga.map(kort).join('')}</div>` : `<p class="muted">${st.filmer.length ? 'Inga filmer här.' : 'Inga filmer från passen än. Filma i Kör-läget under ett pass.'}</p>`}</section>`;
+  <section>
+    <div class="st-val" style="margin-bottom:10px">${[['mappar', '📁 Per pass'], ['lista', 'Alla filmer']].map(([k, t]) => `<button class="${(st.vy || 'mappar') === k ? 'on' : ''}" data-action="fb-vy" data-vy="${k}">${t}</button>`).join('')}</div>
+    ${!synliga.length ? `<p class="muted">${st.filmer.length ? 'Inga filmer här.' : 'Inga filmer från passen än. Filma i Kör-läget under ett pass.'}</p>`
+      : (st.vy || 'mappar') === 'lista' ? `<div class="fb-lista">${synliga.map(kort).join('')}</div>` : fbMappar(synliga)}
+  </section>`;
+}
+
+// Filmerna i mappar per pass (Haris 2026-12-09: "dagens datum - tema" som man klickar på och kommer in på alla
+// inspelningar från träningen). Inne i mappen: filmkorten per moment, med stjärna, jämför och ta bort som vanligt.
+function fbMappar(filmer) {
+  const mappar = passMappar(filmer.map(f => ({ ...f, planId: f.planId || f.plan?.id || '' })));
+  const vald = st.mapp && mappar.find(x => x.id === st.mapp);
+  if (vald) return mappInnehall(vald, { tillbaka: 'fb-mapp-stang', rad: x => kort(x) });
+  const flera = new Set(filmer.map(f => f.klientId)).size > 1;
+  return `<div class="mapp-lista-pass bred">${mappar.map(x => mappKort(x, 'fb-mapp', { visaBarn: flera })).join('')}</div>`;
 }
 
 export function filmbankAfterRender(view) {
@@ -81,7 +96,10 @@ export function filmbankAfterRender(view) {
 
 export async function filmbankAction(action, el, e) {
   const d = el.dataset;
-  if (action === 'fb-filter') { st.filter = d.f; ui.route(); return true; }
+  if (action === 'fb-filter') { st.filter = d.f; st.mapp = null; ui.route(); return true; }
+  if (action === 'fb-vy') { st.vy = d.vy; st.mapp = null; ui.route(); return true; }
+  if (action === 'fb-mapp') { st.mapp = d.mapp; ui.route(); window.scrollTo(0, 0); return true; }
+  if (action === 'fb-mapp-stang') { e?.preventDefault?.(); st.mapp = null; ui.route(); return true; }
   if (action === 'fb-jamfor') { st.jamfor = { kid: d.kid, namn: d.namn }; ui.route(); window.scrollTo(0, 0); return true; }
   if (action === 'fb-jamfor-stang') { e?.preventDefault?.(); st.jamfor = null; ui.route(); return true; }
   if (action === 'fb-marknad') {

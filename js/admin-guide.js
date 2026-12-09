@@ -21,7 +21,7 @@ const AMNEN = [
     bra: [
       '<b>Varannan vecka:</b> välj Udda eller Jämna veckor. Veckonumret står under Tider, så du ser direkt vilka veckor kunden bokas in.',
       '<b>Tiden måste finnas i veckan.</b> Kunden bokas bara in om veckan har ett pass som börjar just då. Har du en annan tid den veckan bokas inget.',
-      '<b>Betalning:</b> som när du bokar åt kunden. Passet dras ur paketet, annars ur potten, annars betalar föräldern med Swish.',
+      '<b>Pass kvar:</b> ett pass dras från familjens saldo när passet har körts. Blev det inte av trycker du <b>Blev inte av</b> under Idag.',
       '<b>Föräldern får en notis</b>, «Er stående tid är bokad», för varje vecka som bokas.',
       '<b>En vecka de inte kan:</b> avboka passet som vanligt, du eller föräldern. Den veckan bokas inte om, och nästa vecka bokas som vanligt. Listan visar «Avbokad vecka …».',
       '<b>Sluta med tiden:</b> tryck <b>✕</b> och sedan <b>Ta bort?</b>. Pass som redan är bokade ligger kvar, så avboka dem under Tider om de inte ska vara kvar.',
@@ -54,8 +54,8 @@ const AMNEN = [
     ],
     bra: [
       '<b>Samma nummer:</b> skriver du in ett mobilnummer som redan finns under Ny kund föreslår appen att lägga till ett syskon i stället.',
-      '<b>Gemensamt:</b> inloggning, bokningar, pris, paket och pott gäller hela familjen. Priset sätter du på det första barnets sida.',
-      '<b>Ett pass, flera barn:</b> föräldern kryssar i vilka barn som kommer när hen bokar. Passet kostar samma oavsett hur många barn som kommer.',
+      '<b>Gemensamt:</b> inloggning, bokningar och pass kvar gäller hela familjen. Pass fyller du på på det första barnets sida.',
+      '<b>Ett pass, flera barn:</b> föräldern kryssar i vilka barn som kommer när hen bokar. Det dras ett pass oavsett hur många barn som kommer.',
       '<b>Föräldrarna kan göra det själva</b> under Inställningar → Barn på kontot. Du får en notis när ett syskon läggs till.',
     ],
   },
@@ -75,7 +75,7 @@ const FORALDER = [
     bra: [
       '<b>Udda och jämna veckor</b> följer veckonumret, som står vid varje vecka under Med Haris.',
       '<b>En vecka ni inte kan:</b> avboka passet som vanligt under Mina bokningar. Den veckan bokas inte om, och nästa vecka bokas som vanligt.',
-      '<b>Betalning:</b> som när ni bokar själva. Passet dras ur paketet eller potten, annars betalar ni med Swish.',
+      '<b>Pass kvar:</b> ett pass dras från era pass hos Haris när passet har körts, precis som när ni bokar själva.',
       '<b>Sluta med tiden</b> eller byta tid: säg till Haris.',
     ],
   },
@@ -87,8 +87,8 @@ const FORALDER = [
       { rubrik: 'Skriv namn och födelseår', text: 'Skriv syskonets <b>förnamn</b>, välj <b>födelseår</b> och tryck <b>Lägg till</b>. Haris får en notis.', bild: 'p-s2-klart.jpg', alt: 'Barn på kontot visar nu Alva och Leo' },
     ],
     bra: [
-      '<b>När ni bokar</b> kryssar ni i vilka barn som kommer. Passet kostar samma oavsett hur många barn som kommer.',
-      '<b>Gemensamt:</b> inloggning, bokningar, paket och pott gäller hela familjen.',
+      '<b>När ni bokar</b> kryssar ni i vilka barn som kommer. Det dras ett pass oavsett hur många barn som kommer.',
+      '<b>Gemensamt:</b> inloggning, bokningar och pass kvar gäller hela familjen.',
       '<b>Fel namn eller år?</b> Säg till Haris, så rättar han det.',
     ],
   },

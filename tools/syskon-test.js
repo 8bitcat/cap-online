@@ -4,6 +4,7 @@
 const { chromium, devices } = require('playwright');
 const http = require('http');
 const path = require('path');
+const SALDO = /const SALDO_LAGE = true/.test(require('fs').readFileSync(path.join(__dirname, '../server/cap-api/src/index.js'), 'utf8')); // saldo: inget pris eller paket på bokningen
 const base = 'http://127.0.0.1:8808/';
 const API = 'http://127.0.0.1:8787';
 const UT = process.env.UT || __dirname;
@@ -82,7 +83,7 @@ const mock = http.createServer((req, res) => {
   koll('besked: bokad åt Leo och Mia', (await toast(a)).includes('Leo och Mia'), await toast(a));
   let w = (await adm('GET', '/admin/veckor')).veckor.find(x => x.v === V);
   let s1 = w.slots.find(s => s.id === slot(1, '16:00'));
-  koll('en bokning, båda barnen, ett pris', s1.bokad?.uid === leo && s1.bokad.barnIds?.join() === [leo, mia].join() && s1.bokad.barn === 'Leo och Mia' && s1.bokad.pris === 850, JSON.stringify(s1.bokad).slice(0, 160));
+  koll('en bokning, båda barnen, ett pris', s1.bokad?.uid === leo && s1.bokad.barnIds?.join() === [leo, mia].join() && s1.bokad.barn === 'Leo och Mia' && (SALDO ? s1.bokad.pris == null : s1.bokad.pris === 850), JSON.stringify(s1.bokad).slice(0, 160));
 
   // Mias sida: tiden syns, betalningen sköts på Leos sida
   const miaSida = await adm('GET', `/admin/klient/${mia}`);
@@ -95,7 +96,7 @@ const mock = http.createServer((req, res) => {
   await a.click(`button[data-action=klient-avboka][data-slot="${s1.id}"]`); await a.waitForTimeout(200);
   await a.click(`button[data-action=klient-avboka][data-slot="${s1.id}"]`); await vantaToast(a, 'struken');
   w = (await adm('GET', '/admin/veckor')).veckor.find(x => x.v === V); s1 = w.slots.find(s => s.id === s1.id);
-  koll('Mia struken, Leo kvar på tiden', s1.bokad?.barnIds?.join() === leo && s1.bokad.barn === 'Leo' && s1.bokad.pris === 850, JSON.stringify(s1.bokad?.barnIds));
+  koll('Mia struken, Leo kvar på tiden', s1.bokad?.barnIds?.join() === leo && s1.bokad.barn === 'Leo' && (SALDO ? s1.bokad.pris == null : s1.bokad.pris === 850), JSON.stringify(s1.bokad?.barnIds));
   // och tillbaka från Tider: "Leo och Mia tillsammans" i listan (lägger till Mia på tiden)
   const tillbaka = await adm('POST', `/admin/klient/${mia}/boka`, { v: V, slot: s1.id });
   koll('Mia tillagd igen på familjens tid', tillbaka.ok && tillbaka.vecka.slots.find(s => s.id === s1.id).bokad.barn === 'Leo och Mia', tillbaka.fel || '');
@@ -124,9 +125,9 @@ const mock = http.createServer((req, res) => {
   await f.click('.hall [data-action=boka-bekrafta]'); await f.waitForSelector('.betal-ark, .nyss-bokad', { timeout: 10000 });
   w = (await adm('GET', '/admin/veckor')).veckor.find(x => x.v === V);
   const s2 = w.slots.find(s => s.id === slot(2, '16:00'));
-  koll('förälderns bokning: båda barnen, ett pris', s2.bokad?.uid === leo && s2.bokad.barnIds?.length === 2 && s2.bokad.barn === 'Leo och Mia' && s2.bokad.pris === 850 && s2.bokad.av === 'foralder', JSON.stringify(s2.bokad).slice(0, 160));
+  koll('förälderns bokning: båda barnen, ett pris', s2.bokad?.uid === leo && s2.bokad.barnIds?.length === 2 && s2.bokad.barn === 'Leo och Mia' && (SALDO ? s2.bokad.pris == null : s2.bokad.pris === 850) && s2.bokad.av === 'foralder', JSON.stringify(s2.bokad).slice(0, 160));
   const swish = await f.$eval('.betal-ark a.btn.swish', e => e.getAttribute('href')).catch(() => '');
-  koll('Swish: ett pass, 850 kr', swish.includes('amt=850.00') && decodeURIComponent(swish).includes('Leo och Mia'), decodeURIComponent(swish).slice(-60));
+  if (!SALDO) koll('Swish: ett pass, 850 kr', swish.includes('amt=850.00') && decodeURIComponent(swish).includes('Leo och Mia'), decodeURIComponent(swish).slice(-60));
   if (await f.$('[data-action=boka-ark-stang]')) await f.click('[data-action=boka-ark-stang]');
   // bara Leo nästa gång
   await f.click(`button.tid[data-slot="${slot(1, '17:00')}"]`); await f.waitForSelector('.hall .barn-val', { timeout: 10000 });

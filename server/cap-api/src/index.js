@@ -35,6 +35,7 @@
 //     POST /admin/klient/<id>/niva      {niva, kommentar}
 //     POST /admin/klient/<id>/bedomning {namn, varv, kommentar, mediaId, planId, blockId} · DELETE …/bedomning/<bid>
 //     POST /admin/klient/<id>/media     {typ, url, key, namn, titel, planId, blockId} · DELETE …/media/<mid>
+//   POST /admin/klient/<id>/saldo {antal} fyll på (±) eller {satt} ändra saldot · POST /admin/bokning/inteav {v, slot, inteAv}
 //   GET  /admin/statistik → {idag, kunder, pass, lediga, paket, pott, avbokade} (råa händelser per dag, appen räknar ihop)
 //     POST /admin/klient/<id>/boka      {v, slot} · POST …/avboka {v, slot}   Haris bokar åt en befintlig kund
 //     POST /admin/klient/<id>/paket {mall | namn, antal, pris; betald} · PUT …/paket/<pid> {betald} · DELETE …/paket/<pid>
@@ -467,7 +468,7 @@ function publikVecka(vecka, uid) {
 function bokningarFor(veckor, uid) {
   const ut = [];
   for (const w of veckor) for (const s of w.slots) if (s.bokad && (s.bokad.uid === uid || s.bokad.barnIds?.includes(uid))) ut.push({ v: w.v, id: s.id, dag: s.dag, start: s.start, slut: s.slut, plats: s.plats, barn: s.bokad.barn, barnIds: bokadeBarn(s.bokad), datum: datumFor(w.v, s.dag), mandag: mandag(w.v).toISOString().slice(0, 10), av: s.bokad.av || 'foralder',
-    pris: s.bokad.pris || null, swishad: s.bokad.swishad || null, betald: s.bokad.betald || null, paket: s.bokad.paket || null, pott: !!s.bokad.pott, bokadT: s.bokad.t || null });
+    pris: s.bokad.pris || null, swishad: s.bokad.swishad || null, betald: s.bokad.betald || null, paket: s.bokad.paket || null, pott: !!s.bokad.pott, bokadT: s.bokad.t || null, inteAv: !!s.bokad.inteAv });
   return ut.sort((a, b) => (a.datum + a.start).localeCompare(b.datum + b.start));
 }
 
@@ -507,8 +508,8 @@ function veckaNotisText(vecka) {
 // bokade = kommande bokningar ur paketet, ledigt = det som går att boka (kvar minus bokade). tidigare = pass som redan
 // var använda när Haris lade in pass betalda utanför appen, och sena avbokningar.
 const kortsPass = (v, s, nuL = lokal()) => `${datumFor(v, s.dag)}T${s.slut}` <= nuL;
-function paketSaldo(k, veckor) {
-  const korda = {}, bokade = {}, nuL = lokal();
+function paketSaldo(k, veckor, nuL = lokal()) {
+  const korda = {}, bokade = {};
   for (const w of veckor) for (const s of w.slots) if (s.bokad?.uid === k.id && s.bokad.paket) {
     const m = kortsPass(w.v, s, nuL) ? korda : bokade;
     m[s.bokad.paket] = (m[s.bokad.paket] || 0) + 1;
@@ -517,6 +518,32 @@ function paketSaldo(k, veckor) {
     const anvanda = (p.tidigare || 0) + (korda[p.id] || 0), bok = bokade[p.id] || 0;
     return { ...p, anvanda, bokade: bok, kvar: Math.max(0, p.antal - anvanda), ledigt: Math.max(0, p.antal - anvanda - bok) };
   });
+}
+// Saldo i pass (Haris 2026-12-09: "jag bara fyller på med pass och för varje gång en träning har tagit plats går ett
+// pass bort … resten med summa osv kan tas bort"). Familjen (huvudklienten) har k.saldo = [{id, t, antal, text, av}]:
+// påfyllningar och ändringar. Ett bokat pass dras när passtiden har gått, utom när Haris markerat att det inte blev av
+// (s.bokad.inteAv). Pass som slutade före SALDO_START räknades i paketen; startvärdet är det paketen hade kvar då.
+// Swish, pris, paket och pott visas inte längre (SALDO_LAGE), men koden ligger kvar så det går att slå på igen.
+const SALDO_LAGE = true;
+const SALDO_START = '2026-12-09T00:00';
+const famIdn = k => [k.id, ...(k.syskon || [])];
+function saldoStart(k, veckor) {
+  const kvar = paketSaldo(k, veckor, SALDO_START).reduce((n, p) => n + p.kvar, 0);
+  return [{ id: 'start', t: '2026-12-08T23:00:00.000Z', antal: kvar, text: kvar ? `${kvar} pass kvar i paketen när saldot startade` : 'Saldot startade', av: 'app' }];
+}
+function passSaldo(k, veckor, nuL = lokal()) {
+  if (!k) return null;
+  const fam = famIdn(k), rader = k.saldo || saldoStart(k, veckor), pass = [];
+  for (const w of veckor) for (const s of w.slots || []) {
+    const b = s.bokad; if (!b || !(fam.includes(b.uid) || bokadeBarn(b).some(id => fam.includes(id)))) continue;
+    const dag = datumFor(w.v, s.dag), slut = `${dag}T${s.slut}`;
+    if (slut <= SALDO_START) continue;
+    pass.push({ v: w.v, slot: s.id, dag, start: s.start, slut: s.slut, barn: b.barn || '', kord: slut <= nuL, inteAv: !!b.inteAv, text: `Pass ${tidText(w.v, s)}` });
+  }
+  pass.sort((a, b) => (a.dag + a.start).localeCompare(b.dag + b.start));
+  const fyllt = rader.reduce((n, r) => n + (+r.antal || 0), 0);
+  const anvanda = pass.filter(x => x.kord && !x.inteAv).length;
+  return { kvar: fyllt - anvanda, fyllt, anvanda, bokade: pass.filter(x => !x.kord && !x.inteAv).length, rader, pass };
 }
 // Carl 2026-10-28: "olika barn ska kunna ha deals" – Haris sätter ett eget pris per pass på barnet
 const klientPris = (k, cfg) => k?.pris || cfg.pris || null;
@@ -1010,8 +1037,8 @@ export default {
             continue;
           }
           if (s.bokad || (s.hall && s.hall.tills > Date.now())) { ut.missade.push(`${namn}: ${tidText(w.v, s)} är redan bokad av ${s.bokad?.barn || 'någon annan'}`); continue; }
-          const pk = ledigtPaket(fk, allaV), pott = !pk && pottRacker(fk, allaV, cfgB);
-          s.bokad = { uid: fk.id, namn: fk.foralder, barn: namn, telefon: fk.telefon, email: fk.email, t: nu(), av: 'haris', staende: e.id, pris: pk ? null : klientPris(fk, cfgB), paket: pk?.id || null, pott };
+          const pk = SALDO_LAGE ? null : ledigtPaket(fk, allaV), pott = !SALDO_LAGE && !pk && pottRacker(fk, allaV, cfgB);
+          s.bokad = { uid: fk.id, namn: fk.foralder, barn: namn, telefon: fk.telefon, email: fk.email, t: nu(), av: 'haris', staende: e.id, pris: pk || SALDO_LAGE ? null : klientPris(fk, cfgB), paket: pk?.id || null, pott };
           if (fam.length > 1) s.bokad.barnIds = [...e.barnIds];
           s.hall = null;
           logga(fk, pk ? 'bokad' : pott ? 'pott' : 'styck', `Stående tid bokad: ${tidText(w.v, s)}${pk ? ` med ett pass ur ${pk.namn}` : pott ? `, ${krText(s.bokad.pris)} ur potten` : s.bokad.pris ? `, ${krText(s.bokad.pris)}` : ''}`, 0, 'haris');
@@ -1246,7 +1273,8 @@ export default {
       const k = user.klientId ? await hamtaKlient(env, user.klientId) : null;
       const cfg = await hamtaBetalning(env);
       const fam = k?.syskon?.length ? await familj(env, k) : [];
-      return svar({ ok: true, nu: nuV, veckor: alla.map(w => publikVecka(stadaHall(w), user.uid)), betalning: publikBetalning({ ...cfg, pris: klientPris(k, cfg) }), paket: k ? paketSaldo(k, veckor) : [], pott: k ? pottSaldo(k, veckor, cfg) : null,
+      const hk = k ? await betalare(env, k) : null;
+      return svar({ ok: true, nu: nuV, veckor: alla.map(w => publikVecka(stadaHall(w), user.uid)), ...(SALDO_LAGE ? { betalning: null, paket: [], pott: null, saldo: passSaldo(hk, veckor) } : { betalning: publikBetalning({ ...cfg, pris: klientPris(k, cfg) }), paket: k ? paketSaldo(k, veckor) : [], pott: k ? pottSaldo(k, veckor, cfg) : null }),
         familj: fam.length > 1 ? fam.map(x => ({ id: x.id, barn: x.barn || 'Barnet' })) : [] });
     }
     if (p.startsWith('/boka/') && req.method === 'POST') {
@@ -1275,20 +1303,21 @@ export default {
         const kl = user.klientId ? await hamtaKlient(env, user.klientId) : null;
         const cfg = await hamtaBetalning(env);
         const allaV = kl ? await hamtaAlla(env, 'vecka:') : [];
-        const pk = kl && (d.betalning === 'paket' || !d.betalning) ? ledigtPaket(kl, allaV) : null;
-        if (d.betalning === 'paket' && !pk) return fel('du har inga pass kvar i paketet', 409);
-        const pott = !pk && !!kl && (d.betalning === 'pott' || !d.betalning) && pottRacker(kl, allaV, cfg);
-        if (d.betalning === 'pott' && !pott) return fel('potten räcker inte till ett pass till, prata med Haris', 409);
+        const pk = !SALDO_LAGE && kl && (d.betalning === 'paket' || !d.betalning) ? ledigtPaket(kl, allaV) : null;
+        if (!SALDO_LAGE && d.betalning === 'paket' && !pk) return fel('du har inga pass kvar i paketet', 409);
+        const pott = !SALDO_LAGE && !pk && !!kl && (d.betalning === 'pott' || !d.betalning) && pottRacker(kl, allaV, cfg);
+        if (!SALDO_LAGE && d.betalning === 'pott' && !pott) return fel('potten räcker inte till ett pass till, prata med Haris', 409);
         // syskon: föräldern kryssar i vilka barn som kommer (en bokning, ett pris)
         const fam = kl?.syskon?.length ? await familj(env, kl) : [];
         const valda = fam.length > 1 ? valdaBarn(fam, d.barnIds, kl.id) : [];
-        s.bokad = { uid: user.uid, namn: user.namn || '', barn: valda.length ? barnText(valda.map(x => x.barn)) : ren(d.barn, 40) || user.barn || '', email: user.email || '', telefon: user.telefon || '', t: nu(), av: 'foralder', pris: pk ? null : klientPris(kl, cfg), paket: pk?.id || null, pott };
+        s.bokad = { uid: user.uid, namn: user.namn || '', barn: valda.length ? barnText(valda.map(x => x.barn)) : ren(d.barn, 40) || user.barn || '', email: user.email || '', telefon: user.telefon || '', t: nu(), av: 'foralder', pris: pk || SALDO_LAGE ? null : klientPris(kl, cfg), paket: pk?.id || null, pott };
         if (valda.length) s.bokad.barnIds = valda.map(x => x.id);
         s.hall = null;
         await env.DB.put(`vecka:${v}`, JSON.stringify(vecka));
         if (kl) {
           if (pk) logga(kl, 'bokad', `Bokade ${tidText(v, s)} med ett pass ur ${pk.namn} (dras när passet körts)`, kortsPass(v, s) ? -1 : 0, 'foralder');
           else if (pott) logga(kl, 'pott', `Bokade ${tidText(v, s)}, ${krText(s.bokad.pris)} dras ur potten när passet körts`, 0, 'foralder');
+          else if (SALDO_LAGE) logga(kl, 'bokad', `Bokade ${tidText(v, s)} (ett pass dras när passet körts)`, 0, 'foralder');
           else logga(kl, 'styck', `Bokade ${tidText(v, s)}${s.bokad.pris ? `, ${krText(s.bokad.pris)} med Swish` : ''}`, 0, 'foralder');
           await sparaKlient(env, kl);
         }
@@ -1314,7 +1343,9 @@ export default {
           if (kl && start > nuMs && start - nuMs < 864e5 && nuMs - bokatT > 15 * 60e3) {
             const b = s.bokad, bk = await betalare(env, kl);
             const pk = b.paket ? (bk.paket || []).find(x => x.id === b.paket) : null;
-            if (pk) { pk.tidigare = (pk.tidigare || 0) + 1; sen = 'Passet räknas från paketet.'; }
+            // Saldo: passet räknas, så ett pass dras som en rad i saldot (passet självt försvinner ur tiden)
+            if (SALDO_LAGE) { const veckor = bk.saldo ? [] : await hamtaAlla(env, 'vecka:'); bk.saldo = [...(bk.saldo || saldoStart(bk, veckor)), { id: nyttId('sd'), t: nu(), antal: -1, text: `Sen avbokning ${tidText(v, s)}`, av: 'foralder' }]; sen = 'Passet räknas, ett pass dras.'; }
+            else if (pk) { pk.tidigare = (pk.tidigare || 0) + 1; sen = 'Passet räknas från paketet.'; }
             else if (b.pott) { bk.pott = [...(bk.pott || []), { id: nyttId('pt'), belopp: -(b.pris || 0), text: `Sen avbokning ${tidText(v, s)}`, t: nu(), av: 'foralder' }]; sen = `${krText(b.pris || 0)} dras ur potten.`; }
             else if (b.betald || b.swishad) sen = 'Betalningen betalas inte tillbaka.';
             else if (b.pris) { bk.senAvbokat = [...(bk.senAvbokat || []), { v, slot: s.id, text: tidText(v, s), pris: b.pris, t: nu() }].slice(-50); sen = `Passet ska betalas (${krText(b.pris)}).`; }
@@ -1360,7 +1391,7 @@ export default {
       const kalFeed = kRad ? `/kal/familj/${kRad.id}/${await kalSig(env, 'familj', 'alla', kRad.id)}.ics` : null;
       const betK = kRad ? await betalare(env, kRad) : null;
       const foraldrar = betK ? [{ id: 'huvud', namn: betK.foralder || '', telefon: betK.telefon, huvud: true, du: !user.foralderId }, ...(betK.foraldrar || []).map(f => ({ ...publikForalder(f), kod: undefined, du: f.id === user.foralderId }))] : [];
-      return svar({ ok: true, notisSett: betK?.notisSett || kRad?.notisSett || OLAST_FRAN, foraldrar, staende: betK?.staende || [], onskningar: betK?.staendeOnskan || [], block: blockFor(betK), kopta: (betK?.kop || []).filter(x => !x.aterkallad).map(x => x.id), bokningar, planer, klient, bedomningar, media, familj: familjData, kalFeed, betalning: publikBetalning({ ...cfg, pris: klientPris(klient, cfg) }), paket: klient ? paketSaldo(klient, veckor) : [], pott: klient ? pottSaldo(klient, veckor, cfg) : null });
+      return svar({ ok: true, notisSett: betK?.notisSett || kRad?.notisSett || OLAST_FRAN, foraldrar, staende: betK?.staende || [], onskningar: betK?.staendeOnskan || [], block: blockFor(betK), kopta: (betK?.kop || []).filter(x => !x.aterkallad).map(x => x.id), bokningar, planer, klient, bedomningar, media, familj: familjData, kalFeed, ...(SALDO_LAGE ? { betalning: null, paket: [], pott: null, saldo: passSaldo(betK || kRad, veckor) } : { betalning: publikBetalning({ ...cfg, pris: klientPris(klient, cfg) }), paket: klient ? paketSaldo(klient, veckor) : [], pott: klient ? pottSaldo(klient, veckor, cfg) : null }) });
     }
 
     // Föräldern kommenterar ett moment i ett delat pass (Carl 2026-11-24: "dela passet med föräldrarna och lägga
@@ -1664,9 +1695,10 @@ export default {
         const ut = klienter.map((k, i) => {
           const b = bokningarFor(veckor.filter(w => w.v >= nuV), k.id).filter(x => x.datum >= idag());
           const bed = (beds[i] || []).slice().sort((x, y) => (y.datum + y.t).localeCompare(x.datum + x.t));
-          const saldo = paketSaldo(k, veckor);
-          const pt = pottSaldo(k, veckor, cfgB);
-          return { ...publikKlient(k), notiser: undefined, pott: undefined, syskonTill: k.huvud ? (klienter.find(x => x.id === k.huvud)?.barn || 'syskon') : null, syskonNamn: (k.syskon || []).map(id => klienter.find(x => x.id === id)?.barn).filter(Boolean), pottSaldo: pt ? pt.saldo : null, pottPass: pt ? pt.passKvar : null, paketKvar: saldo.reduce((n, x) => n + x.kvar, 0), paketObetalda: saldo.filter(x => !x.betald).length, nastaTid: b[0] || null, antalPass: planer.filter(x => x.uid === k.id).length, antalBed: bed.length, senasteBed: bed[0] ? { namn: bed[0].namn, medel: bed[0].medel, datum: bed[0].datum } : null, lank: k.kod?.kod && !k.kod.forbrukad ? lank(env, k.kod.kod) : null };
+          const saldo = SALDO_LAGE ? [] : paketSaldo(k, veckor);
+          const pt = SALDO_LAGE ? null : pottSaldo(k, veckor, cfgB);
+          const hk = klienter.find(x => x.id === k.huvud) || k;
+          return { ...publikKlient(k), notiser: undefined, pott: undefined, syskonTill: k.huvud ? (klienter.find(x => x.id === k.huvud)?.barn || 'syskon') : null, syskonNamn: (k.syskon || []).map(id => klienter.find(x => x.id === id)?.barn).filter(Boolean), pottSaldo: pt ? pt.saldo : null, pottPass: pt ? pt.passKvar : null, paketKvar: saldo.reduce((n, x) => n + x.kvar, 0), paketObetalda: saldo.filter(x => !x.betald).length, passKvar: SALDO_LAGE ? passSaldo(hk, veckor).kvar : null, nastaTid: b[0] || null, antalPass: planer.filter(x => x.uid === k.id).length, antalBed: bed.length, senasteBed: bed[0] ? { namn: bed[0].namn, medel: bed[0].medel, datum: bed[0].datum } : null, lank: k.kod?.kod && !k.kod.forbrukad ? lank(env, k.kod.kod) : null };
         }).sort((a, b) => (a.barn || a.foralder || '').localeCompare(b.barn || b.foralder || '', 'sv'));
         return svar({ ok: true, klienter: ut, raderade: (raderade || []).filter(x => Date.now() - Date.parse(x.t) < 90 * 864e5).reverse(), sms: smsPa(env), r2: !!env.MEDIA, ...(await smsDag(env)) });
       }
@@ -1686,25 +1718,42 @@ export default {
         const ids = await klientIndex(env); if (!ids.includes(k.id)) { ids.push(k.id); await env.DB.put('klienter', JSON.stringify(ids)); }
         return svar({ ok: true, klient: publikKlient(k), lank: l, kod, sms, hamtaText: smsHamta(env, k), loggaText: smsLogga(env, k, kod), hamtaLank: hamtaLank(env), ...(await smsDag(env)) });
       }
-      const mk = /^\/admin\/klient\/([a-z0-9]+)(?:\/(lank|niva|bedomning|media|boka|avboka|paket|tidpaket|pris|utanfor|pott|syskon|foralder|staende)(?:\/([a-z0-9]+))?)?$/.exec(p);
+      const mk = /^\/admin\/klient\/([a-z0-9]+)(?:\/(lank|niva|bedomning|media|boka|avboka|paket|tidpaket|pris|utanfor|pott|syskon|foralder|staende|saldo)(?:\/([a-z0-9]+))?)?$/.exec(p);
       if (mk) {
         const barnK = await hamtaKlient(env, mk[1]);
         if (!barnK) return fel('klienten finns inte', 404);
         const del = mk[2], sub = mk[3];
         // pris, paket, pott och hur en tid betalas gäller hela familjen och ligger på huvudklienten
-        const k = ['paket', 'tidpaket', 'pris', 'utanfor', 'pott', 'foralder'].includes(del) ? await betalare(env, barnK) : barnK;
+        const k = ['paket', 'tidpaket', 'pris', 'utanfor', 'pott', 'foralder', 'saldo'].includes(del) ? await betalare(env, barnK) : barnK;
+        // Saldo i pass: fyll på (antal, kan vara negativt) eller sätt saldot till ett tal (satt)
+        if (del === 'saldo' && req.method === 'POST') {
+          const d = await json(); if (!d) return fel('trasig JSON');
+          const veckor = await hamtaAlla(env, 'vecka:');
+          const fore = passSaldo(k, veckor);
+          const satt = d.satt != null && d.satt !== '' ? Math.round(+d.satt) : null;
+          const antal = satt != null ? satt - fore.kvar : Math.round(+d.antal);
+          if (!Number.isFinite(antal) || Math.abs(antal) > 500 || (satt != null && !Number.isFinite(satt))) return fel('skriv ett antal pass');
+          if (!antal) return svar({ ok: true, saldo: fore, klient: publikKlient(k) });
+          const text = ren(d.text, 80) || (satt != null ? `Haris ändrade saldot till ${satt} pass` : antal > 0 ? `Haris fyllde på ${antal} pass` : `Haris tog bort ${-antal} pass`);
+          k.saldo = [...(k.saldo || fore.rader), { id: nyttId('sd'), t: nu(), antal, text, av: 'haris' }];
+          logga(k, 'saldo', text, antal, 'haris');
+          const efter = passSaldo(k, veckor);
+          if (antal > 0 && satt == null) tillKlient(k, 'saldo', 'Pass påfyllda', `Haris har fyllt på ${antal} pass. Ni har ${efter.kvar} pass kvar.`, '/mina-pass');
+          await sparaKlient(env, k);
+          return svar({ ok: true, saldo: efter, klient: publikKlient(k) });
+        }
         if (!del && req.method === 'GET') {
           const [veckor, planer, bedomningar, media] = await Promise.all([hamtaAlla(env, 'vecka:'), hamtaAlla(env, 'plan:'), env.DB.get(`bed:${k.id}`, 'json'), env.DB.get(`med:${k.id}`, 'json')]);
           const kod = giltigKod(k);
           const cfgK = await hamtaBetalning(env);
           const fam = k.huvud || k.syskon?.length ? await familj(env, k) : [];
           const bk = fam[0] || k;
-          return svar({ ok: true, klient: publikKlient(k), pott: pottSaldo(bk, veckor, cfgK), bokningar: bokningarFor(veckor, k.id), planer: planer.filter(x => x.uid === k.id).map(x => fyllPlanMedia(x, media)).sort((a, b) => (b.datum + b.uppdaterad).localeCompare(a.datum + a.uppdaterad)),
+          return svar({ ok: true, saldoLage: SALDO_LAGE, saldo: SALDO_LAGE ? passSaldo(bk, veckor) : null, klient: publikKlient(k), pott: SALDO_LAGE ? null : pottSaldo(bk, veckor, cfgK), bokningar: bokningarFor(veckor, k.id), planer: planer.filter(x => x.uid === k.id).map(x => fyllPlanMedia(x, media)).sort((a, b) => (b.datum + b.uppdaterad).localeCompare(a.datum + a.uppdaterad)),
             familj: fam.map(x => ({ id: x.id, barn: x.barn, efternamn: x.efternamn, fodd: x.fodd, huvud: !x.huvud })), huvudPris: bk.pris ?? null,
             // syskon (Haris 2026-11-24: "det finns inte likadana funktioner på profilerna"): inloggningen och köpen är
             // familjens och ligger på huvudklienten; syskonets sida visar och ändrar dem där
             ...(k.huvud && bk.id !== k.id ? { huvud: { klient: publikKlient(bk), kod: giltigKod(bk), lank: giltigKod(bk) ? lank(env, giltigKod(bk)) : null, hamtaText: smsHamta(env, bk), loggaText: giltigKod(bk) ? smsLogga(env, bk, giltigKod(bk)) : '' } } : {}),
-            bedomningar: bedomningar || [], media: media || [], paket: paketSaldo(bk, veckor), paketMallar: cfgK.paket, standardPris: cfgK.pris, lank: kod ? lank(env, kod) : null, kod, hamtaText: smsHamta(env, k), loggaText: kod ? smsLogga(env, k, kod) : '', hamtaLank: hamtaLank(env),
+            bedomningar: bedomningar || [], media: media || [], paket: SALDO_LAGE ? [] : paketSaldo(bk, veckor), paketMallar: cfgK.paket, standardPris: cfgK.pris, lank: kod ? lank(env, kod) : null, kod, hamtaText: smsHamta(env, k), loggaText: kod ? smsLogga(env, k, kod) : '', hamtaLank: hamtaLank(env),
             sms: smsPa(env), r2: !!env.MEDIA, ...(await smsDag(env)) });
         }
         if (!del && req.method === 'PUT') {
@@ -2044,10 +2093,10 @@ export default {
               if (s.hall && s.hall.tills > Date.now()) return fel('någon håller platsen just nu, prova om en minut', 409);
               // paketet först, sedan potten, annars styckvis (Haris kan byta under klientens tider)
               const allaV = await hamtaAlla(env, 'vecka:'), cfgB = await hamtaBetalning(env);
-              const pk = ledigtPaket(fk, allaV);
-              const pott = !pk && pottRacker(fk, allaV, cfgB);
+              const pk = SALDO_LAGE ? null : ledigtPaket(fk, allaV);
+              const pott = !SALDO_LAGE && !pk && pottRacker(fk, allaV, cfgB);
               const valda = valdaBarn(fam, d.barnIds, k.id);
-              s.bokad = { uid: fk.id, namn: fk.foralder, barn: barnText(valda.map(x => x.barn)), telefon: fk.telefon, email: fk.email, t: nu(), av: 'haris', pris: pk ? null : klientPris(fk, cfgB), paket: pk?.id || null, pott };
+              s.bokad = { uid: fk.id, namn: fk.foralder, barn: barnText(valda.map(x => x.barn)), telefon: fk.telefon, email: fk.email, t: nu(), av: 'haris', pris: pk || SALDO_LAGE ? null : klientPris(fk, cfgB), paket: pk?.id || null, pott };
               if (fam.length > 1) s.bokad.barnIds = valda.map(x => x.id);
               s.hall = null;
               logga(fk, pk ? 'bokad' : pott ? 'pott' : 'styck', `Haris bokade ${tidText(v, s)}${fam.length > 1 ? ` (${s.bokad.barn})` : ''}${pk ? ` med ett pass ur ${pk.namn}` : pott ? `, ${krText(s.bokad.pris)} ur potten` : s.bokad.pris ? `, ${krText(s.bokad.pris)}` : ''}`, pk && kortsPass(v, s) ? -1 : 0, 'haris');
@@ -2365,10 +2414,22 @@ export default {
             return { id, barn: k ? [k.barn, k.efternamn].filter(Boolean).join(' ') : (s.bokad.barn || ''), fornamn: k?.barn || s.bokad.barn || '', niva: k?.niva || null, finns: !!k,
               plan: pl ? { id: pl.id, titel: pl.titel, block: pl.block.length, klara: pl.block.filter(b => b.klar).length, delad: pl.delad, filmer: pl.block.reduce((n, b) => n + (b.media?.length || 0), 0) } : null };
           });
-          ut.push({ v: w.v, slot: s.id, datum, start: s.start, slut: s.slut, plats: s.plats || '', barn });
+          ut.push({ v: w.v, slot: s.id, datum, start: s.start, slut: s.slut, plats: s.plats || '', barn, kord: kortsPass(w.v, s), inteAv: !!s.bokad.inteAv });
         }
         ut.sort((a, b) => (a.datum + a.start).localeCompare(b.datum + b.start));
-        return svar({ ok: true, pass: ut, idag: idag() });
+        return svar({ ok: true, pass: ut, idag: idag(), saldoLage: SALDO_LAGE });
+      }
+      // Ett bokat pass som inte blev av (sjuk, inställt): dras inte från saldot. inteAv: false ångrar.
+      if (p === '/admin/bokning/inteav' && req.method === 'POST') {
+        const d = await json(); if (!d) return fel('trasig JSON');
+        const vecka = await env.DB.get(`vecka:${ren(d.v, 10)}`, 'json');
+        const s = vecka?.slots?.find(x => x.id === d.slot);
+        if (!s?.bokad) return fel('bokningen finns inte', 404);
+        if (d.inteAv) s.bokad.inteAv = nu(); else delete s.bokad.inteAv;
+        await env.DB.put(`vecka:${vecka.v}`, JSON.stringify(vecka));
+        const fk = await hamtaKlient(env, s.bokad.uid);
+        if (fk) { logga(fk, 'inteav', d.inteAv ? `${tidText(vecka.v, s)} blev inte av, passet dras inte` : `${tidText(vecka.v, s)} blev av ändå, passet dras`, 0, 'haris'); await sparaKlient(env, fk); }
+        return svar({ ok: true, inteAv: !!s.bokad.inteAv });
       }
       // Statistik för Haris (Carl 2026-12-08: "dagar veckor månader, nya kunder bokade pass osv"). Råa händelser med
       // datum; appen räknar ihop per dag, vecka och månad. Intäkter = Swish-pass (per passdag), paket köpta i appen
@@ -2380,16 +2441,18 @@ export default {
         const pass = [], lediga = [];
         for (const w of veckor) for (const s of w.slots || []) {
           const d = datumFor(w.v, s.dag);
+          if (s.bokad?.inteAv) continue;
           if (s.bokad) pass.push({ dag: d, start: s.start, uid: s.bokad.uid, barn: bokadeBarn(s.bokad).length || 1, typ: s.bokad.paket ? 'paket' : s.bokad.pott ? 'pott' : 'swish', pris: s.bokad.paket || s.bokad.pott ? 0 : +s.bokad.pris || 0, betald: !!(s.bokad.betald || s.bokad.paket || s.bokad.pott), av: s.bokad.av || 'foralder', bokadDag: dag(s.bokad.t) });
           else if (w.oppen) lediga.push(d);
         }
-        const paket = [], pott = [], avbokade = [];
+        const paket = [], pott = [], avbokade = [], pafyllt = [];
         for (const k of klienter) {
+          for (const r of k.saldo || []) if (r.av === 'haris' && r.antal > 0) pafyllt.push({ dag: dag(r.t), antal: r.antal });
           for (const x of k.paket || []) if (!x.utanfor && +x.pris > 0) paket.push({ dag: dag(x.kopt), pris: +x.pris, antal: x.antal, betald: !!x.betald });
           for (const r of k.pott || []) if (r.belopp > 0 && r.av === 'haris') pott.push({ dag: dag(r.t), belopp: r.belopp });
           for (const l of k.passLogg || []) if (l.typ === 'avbokad') avbokade.push(dag(l.t));
         }
-        return svar({ ok: true, idag: lokal().slice(0, 10), kunder, pass, lediga, paket, pott, avbokade });
+        return svar({ ok: true, idag: lokal().slice(0, 10), kunder, pass, lediga, paket, pott, avbokade, pafyllt, saldoLage: SALDO_LAGE });
       }
       // Filmbanken: alla filmer och ljud från passen, med barnet, passet och tiden (Carl 2026-11-24: "material för
       // sin marknadsföring"), och hur mycket av lagringen som används

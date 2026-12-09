@@ -79,6 +79,30 @@ const UT = process.env.UT || __dirname;
   await a.goto(base + `index.html#/admin/pass/${pl4.id}/kor`); await a.reload({ waitUntil: 'load' }); await a.waitForSelector('.media-rad', { timeout: 15000 });
   koll('kör-läget visar de tappade filmerna igen', (await a.$$('.media-rad')).length === 2);
 
+  // Mappar per pass (Haris 2026-12-09: "dagens datum - tema"): passet "Pass 8 dec" utan eget namn får temat från
+  // momentet med flest filmer; inne i mappen ligger filmerna per moment, numrerade
+  const pl5 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Leo', titel: 'Pass 8 dec', datum: '2026-12-08', block: [{ id: 'blkf', typ: 'samtal', titel: 'Samtal före' }, { id: 'blka', typ: 'ovning', titel: 'Dagens moment. Avslut.' }] })).plan;
+  const regM = (id, blockId, typ = 'video', min = 0) => adm('POST', `/admin/klient/${kid}/media`, { id, typ, url: `${API}/media/klient/${kid}/${id}.mp4`, key: `klient/${kid}/${id}.mp4`, namn: 'Dagens moment. Avslut. 2026-12-08.mp4', planId: pl5.id, blockId, t: new Date(Date.UTC(2026, 11, 8, 16, min)).toISOString() });
+  for (const [i, id] of ['mmappa1', 'mmappa2', 'mmappa3'].entries()) await regM(id, 'blka', 'video', 40 + i);
+  await regM('mmappf1', 'blkf', 'audio', 30);
+  await a.goto(base + `index.html#/admin/klient/${kid}`); await a.reload({ waitUntil: 'load' }); await a.waitForSelector('.mapp-kort', { timeout: 15000 });
+  const mappar = await a.$$eval('.mapp-kort', es => es.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+  koll('klientsidan: mappen "tis 8 dec – Dagens moment. Avslut" med 3 filmer och 1 ljud', mappar.some(t => t.includes('tis 8 dec – Dagens moment. Avslut') && t.includes('3 filmer') && t.includes('1 ljud')), mappar.join(' | '));
+  await a.click(`.mapp-kort[data-mapp="${pl5.id}"]`); await a.waitForSelector('.mapp-sida', { timeout: 5000 });
+  const rubriker = await a.$$eval('.mapp-moment', es => es.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+  koll('mappen visar momenten i ordning', rubriker[0]?.startsWith('Samtal före') && rubriker[1]?.startsWith('Dagens moment. Avslut'), rubriker.join(' | '));
+  const mrader = await a.$$eval('.mapp-rad b', es => es.map(e => e.textContent.trim()));
+  koll('filmerna är numrerade per moment', mrader.includes('🎥 Dagens moment. Avslut 1') && mrader.includes('🎥 Dagens moment. Avslut 3') && mrader.includes('🎙 Samtal före'), mrader.join(' | '));
+  await a.click('.mapp-rad [data-action=klient-mapp-spela]');
+  koll('▶ Spela lägger spelaren under raden', !!(await a.$('.mapp-spelare audio, .mapp-spelare video')));
+  await a.screenshot({ path: path.join(UT, 'filmupp-3-mapp.png'), fullPage: true });
+  await a.click('[data-action=klient-mapp-stang]'); await a.waitForSelector('.mapp-kort', { timeout: 5000 });
+  koll('‹ Alla pass går tillbaka till mapparna', !(await a.$('.mapp-sida')));
+  await a.goto(base + 'index.html#/admin/filmbank'); await a.waitForSelector(`.mapp-kort[data-mapp="${pl5.id}"]`, { timeout: 15000 });
+  await a.click(`.mapp-kort[data-mapp="${pl5.id}"]`); await a.waitForSelector('.mapp-sida', { timeout: 5000 });
+  koll('Filmbanken: mappen öppnas med filmkorten', (await a.$$('.mapp-sida .mapp-moment')).length === 2);
+  await a.screenshot({ path: path.join(UT, 'filmupp-4-filmbank.png'), fullPage: true });
+
   await adm('DELETE', `/admin/klient/${kid}`);
   koll('inga sidfel', !errs.length, errs.join(' | '));
   console.log(fel ? `${fel} FEL` : 'ALLT GRÖNT');

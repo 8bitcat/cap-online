@@ -7,6 +7,8 @@ import { BLOCK } from './block.js';
 import { diagram, sammanfattning } from './diagram.js';
 import { betalStatus, kr } from './swish.js';
 import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js';
+import { saldoHistorik } from './saldo.js';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela } from './passmappar.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -85,7 +87,7 @@ export function klienterView(id, lage) {
   if (!st.laddat) klienterLadda();
   if (id === 'ny') return kundForm(null);
   if (id) {
-    if (st.vald?.id !== id) { klientLadda(id).then(ui.kvar()); return `<section class="panel"><p class="muted" style="margin:0">Hämtar klienten…</p></section>`; }
+    if (st.vald?.id !== id) { st.mapp = null; klientLadda(id).then(ui.kvar()); return `<section class="panel"><p class="muted" style="margin:0">Hämtar klienten…</p></section>`; }
     if (st.vald.saknas) return `<section><a class="back" href="#/admin/klienter">‹ Klienter</a><p class="muted">Klienten hittades inte.</p></section>`;
     if (lage === 'redigera') return kundForm(st.vald.klient);
     if (lage === 'boka') return bokaVy();
@@ -122,7 +124,7 @@ function kort(k) {
     <span class="kc-body">
       <b>${esc(helt(k) || '(namn saknas)')}${k.fodd ? ` <span class="muted small">${esc(alder(k.fodd))}</span>` : ''}</b>
       <span class="small muted">${esc(k.foralder || '')}${k.foralder ? ' · ' : ''}${esc(visaTel(k.telefon))} · ${esc(POS[k.position] || '')}${k.lag ? ` · ${esc(k.lag)}` : ''}${k.syskonTill ? ` · syskon till ${esc(k.syskonTill)}` : k.syskonNamn?.length ? ` · syskon ${esc(k.syskonNamn.join(', '))}` : ''}</span>
-      <span class="small kc-rad">${n ? `📅 ${DAG[n.dag]} ${fmtIso(n.datum)} ${esc(n.start)}` : '📅 Ingen tid bokad'}${f.pottSaldo != null ? ` · 💰 ${esc(kr(f.pottSaldo))} (${f.pottPass} pass)` : ''}${f.paketKvar ? ` · 🎟 ${f.paketKvar} pass kvar` : ''}${f.paketObetalda ? ' · <span style="color:var(--warn)">paket obetalt</span>' : ''}${k.senasteBed ? ` · 📊 ${esc(k.senasteBed.namn)} ${fmtSek(k.senasteBed.medel)}` : ''}${k.antalPass ? ` · ${k.antalPass} pass` : ''}</span>
+      <span class="small kc-rad">${n ? `📅 ${DAG[n.dag]} ${fmtIso(n.datum)} ${esc(n.start)}` : '📅 Ingen tid bokad'}${f.pottSaldo != null ? ` · 💰 ${esc(kr(f.pottSaldo))} (${f.pottPass} pass)` : ''}${f.passKvar != null ? ` · ${f.passKvar > 0 ? `🎟 ${f.passKvar} pass kvar` : `<span style="color:var(--warn)">🎟 ${f.passKvar < 0 ? `${-f.passKvar} pass att fylla på` : 'inga pass kvar'}</span>`}` : ''}${f.paketKvar ? ` · 🎟 ${f.paketKvar} pass kvar` : ''}${f.paketObetalda ? ' · <span style="color:var(--warn)">paket obetalt</span>' : ''}${k.senasteBed ? ` · 📊 ${esc(k.senasteBed.namn)} ${fmtSek(k.senasteBed.medel)}` : ''}${k.antalPass ? ` · ${k.antalPass} pass` : ''}</span>
     </span>
     <span class="kc-flagg">${f.vilLank ? '⚠ Ny länk' : f.inloggad?.app ? '<span style="color:var(--ok)">I appen ✓</span>' : !f.senast ? '<span class="muted">Ej inloggad än</span>' : '<span class="muted">Inte i appen än</span>'}${k.syskonTill ? `<br><span class="muted small">via ${esc(k.syskonTill)}</span>` : ''}</span>
   </a>`;
@@ -171,8 +173,11 @@ function kundForm(k) {
 
 function klientSida() {
   const d = st.vald, k = d.klient;
-  const kommande = d.bokningar.filter(b => b.datum >= idag());
-  const tidigare = d.bokningar.filter(b => b.datum < idag());
+  // saldoläget: ett pass räknas som kört när passtiden har gått (då dras det, och kan markeras "blev inte av")
+  const nuL = new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16);
+  const gatt = b => d.saldoLage ? `${b.datum}T${b.slut}` <= nuL : b.datum < idag();
+  const kommande = d.bokningar.filter(b => !gatt(b));
+  const tidigare = d.bokningar.filter(gatt);
   const obetalda = tidigare.filter(b => !b.betald && !b.paket && !b.pott).reverse();
   const harPass = (d.paket || []).some(p => (p.ledigt ?? p.kvar) > 0);
   const pottOk = !!(d.pott && d.pott.pris && d.pott.ledigt >= d.pott.pris);
@@ -181,7 +186,12 @@ function klientSida() {
   const knappar = b => k.huvud ? '' : b.paket ? `${satt(b, 'styck', 'Betala styckvis i stället')}${pottOk ? ` ${satt(b, 'pott', 'Ur potten i stället')}` : ''}`
     : b.pott ? satt(b, 'styck', 'Betala styckvis i stället')
     : `<button type="button" class="film" data-action="klient-betald" data-v="${b.v}" data-slot="${b.id}" ${b.betald ? '' : 'data-betald="1"'}>${b.betald ? 'Ångra betald' : 'Markera betald'}</button>${harPass && !b.betald ? ` ${satt(b, 'paket', 'Dra från paketet')}` : ''}${pottOk && !b.betald ? ` ${satt(b, 'pott', 'Dra från potten')}` : ''}`;
-  const tidRad = (b, kan) => `<li class="row bokning"><span class="grow"><b>${DAGL[b.dag]} ${fmtIso(b.datum)}</b> · ${esc(b.start)}–${esc(b.slut)}${b.plats ? ` · ${esc(b.plats)}` : ''}<div class="small muted">v. ${Number(b.v.split('-W')[1])} · bokad av ${b.av === 'haris' ? 'Haris' : 'föräldern'}${b.barnIds?.length > 1 ? ` · ${esc(b.barn)} tillsammans` : ''}</div>
+  const sl = !!d.saldoLage;
+  // saldoläget: ingen betalning per tid, men ett kört pass kan markeras "blev inte av" så det inte dras
+  const inteAvKnapp = b => `<button type="button" class="film" data-action="klient-inteav" data-v="${b.v}" data-slot="${b.id}" ${b.inteAv ? '' : 'data-inte="1"'}>${b.inteAv ? 'Ångra, blev av' : 'Blev inte av'}</button>`;
+  const tidRad = (b, kan) => sl ? `<li class="row bokning"><span class="grow"><b>${DAGL[b.dag]} ${fmtIso(b.datum)}</b> · ${esc(b.start)}–${esc(b.slut)}${b.plats ? ` · ${esc(b.plats)}` : ''}<div class="small muted">v. ${Number(b.v.split('-W')[1])} · bokad av ${b.av === 'haris' ? 'Haris' : 'föräldern'}${b.barnIds?.length > 1 ? ` · ${esc(b.barn)} tillsammans` : ''}${b.inteAv ? ' · <span style="color:var(--warn)">blev inte av</span>' : ''}</div>
+    ${kan ? '' : `<div class="betal-rad-admin">${inteAvKnapp(b)}</div>`}</span>${kan ? `<button class="film" data-action="klient-avboka" data-v="${b.v}" data-slot="${b.id}">Avboka</button>` : ''}</li>`
+    : `<li class="row bokning"><span class="grow"><b>${DAGL[b.dag]} ${fmtIso(b.datum)}</b> · ${esc(b.start)}–${esc(b.slut)}${b.plats ? ` · ${esc(b.plats)}` : ''}<div class="small muted">v. ${Number(b.v.split('-W')[1])} · bokad av ${b.av === 'haris' ? 'Haris' : 'föräldern'}${b.barnIds?.length > 1 ? ` · ${esc(b.barn)} tillsammans` : ''}</div>
     <div class="betal-rad-admin">${betalStatus(b)} ${knappar(b)}</div></span>${kan ? `<button class="film" data-action="klient-avboka" data-v="${b.v}" data-slot="${b.id}">Avboka</button>` : ''}</li>`;
   return `
   <section>
@@ -210,15 +220,15 @@ function klientSida() {
     <div class="niva-skala">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= k.niva ? 'on' : ''}"></i>`).join('')}</div>
     ${k.nivaHistorik?.length > 1 ? `<p class="small muted" style="margin:10px 0 0">${k.nivaHistorik.slice(-3).reverse().map(h => `${esc(h.t.slice(0, 10))}: nivå ${h.niva}${h.kommentar ? ` (${esc(h.kommentar)})` : ''}`).join(' · ')}</p>` : ''}
   </section>
-  ${pottPanel(d)}
-  ${paketPanel(d)}
+  ${sl ? saldoPanel(d) : `${pottPanel(d)}${paketPanel(d)}`}
   ${kopPanel(k.huvud ? d.huvud?.klient || k : k)}
   ${staendePanel(d)}
   <section>
     <div class="section-head"><h2>Tider</h2><a class="small" href="#/admin/klient/${k.id}/boka">Boka ›</a></div>
     ${kommande.length ? `<ul class="list">${kommande.map(b => tidRad(b, true)).join('')}</ul>` : '<p class="muted small">Ingen kommande tid. Boka en åt familjen, så ser de den i appen.</p>'}
-    ${obetalda.length ? `<h3 style="margin:14px 0 6px">Inte betalda</h3><ul class="list">${obetalda.map(b => tidRad(b, false)).join('')}</ul>` : ''}
-    ${tidigare.length ? `<p class="small muted" style="margin-top:8px">${tidigare.length} tidigare ${tidigare.length === 1 ? 'tillfälle' : 'tillfällen'}, senast ${fmtIso(tidigare.at(-1).datum)}${tidigare.length - obetalda.length > 0 ? ` · ${tidigare.length - obetalda.length} betalda` : ''}.</p>` : ''}
+    ${sl ? (tidigare.length ? `<h3 style="margin:14px 0 6px">Senaste passen</h3><ul class="list">${tidigare.slice(-4).reverse().map(b => tidRad(b, false)).join('')}</ul>` : '')
+    : obetalda.length ? `<h3 style="margin:14px 0 6px">Inte betalda</h3><ul class="list">${obetalda.map(b => tidRad(b, false)).join('')}</ul>` : ''}
+    ${sl ? '' : tidigare.length ? `<p class="small muted" style="margin-top:8px">${tidigare.length} tidigare ${tidigare.length === 1 ? 'tillfälle' : 'tillfällen'}, senast ${fmtIso(tidigare.at(-1).datum)}${tidigare.length - obetalda.length > 0 ? ` · ${tidigare.length - obetalda.length} betalda` : ''}.</p>` : ''}
   </section>
   <section>
     <div class="section-head"><h2>Pass</h2><a class="small" href="#/admin/pass/ny/${k.id}">+ Nytt ›</a></div>
@@ -264,6 +274,28 @@ function syskonPanel(d) {
 // pass betalda utanför appen (från början och använda), paketen och historiken som föräldern också ser.
 const MAN_K = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const loggLista = rader => `<ul class="logg">${rader.map(r => `<li><span class="logg-dat">${esc(fmtTid(r.t))}</span><span class="logg-text">${esc(r.text)}</span>${r.antal ? `<span class="logg-antal ${r.antal > 0 ? 'plus' : 'minus'}">${r.antal > 0 ? '+' : '−'}${Math.abs(r.antal)}</span>` : '<span></span>'}</li>`).join('')}</ul>`;
+// Saldo i pass (Haris 2026-12-09: "jag bara fyller på med pass och för varje gång en träning har tagit plats går ett
+// pass bort"). Fyll på med +10/+20 (eller annat), eller ändra saldot till ett tal. Familjens saldo (huvudklienten).
+function saldoPanel(d) {
+  const sd = d.saldo; if (!sd) return '';
+  const hist = saldoHistorik(sd);
+  return `<section class="panel brand" id="saldo">
+    <div class="section-head"><h3>Pass kvar</h3>${sd.bokade ? `<span class="small muted">${sd.bokade} bokade framåt</span>` : ''}</div>
+    <div class="saldo-tal ${sd.kvar <= 0 ? 'saldo-slut' : ''}"><b>${sd.kvar}</b> ${sd.kvar === 1 || sd.kvar === -1 ? 'pass' : 'pass'}${sd.kvar < 0 ? ' (fler körda än påfyllda)' : ''}</div>
+    <div class="saldo-knappar">
+      <button type="button" class="btn grad" data-action="klient-saldo" data-antal="10">+10 pass</button>
+      <button type="button" class="btn grad" data-action="klient-saldo" data-antal="20">+20 pass</button>
+      <button type="button" class="btn secondary" data-action="klient-saldo" data-antal="1">+1</button>
+      <button type="button" class="btn secondary" data-action="klient-saldo" data-antal="-1">−1</button>
+    </div>
+    <form data-form="klient-saldo-satt" class="rad-form" style="margin-top:10px">
+      <label>Ändra saldot till <input type="number" name="satt" step="1" min="-50" max="500" value="${sd.kvar}"></label>
+      <button class="btn secondary" type="submit">Spara</button>
+    </form>
+    <p class="small muted" style="margin:8px 0 0">Fyll på med de pass familjen har betalat för. Ett pass dras när passtiden har gått. Blev ett pass inte av trycker du på "Blev inte av" under Tider.${d.klient.huvud ? ' Saldot gäller hela familjen.' : ''}</p>
+    ${hist.length ? `<details class="pass-historik"><summary>Historik (${hist.length})</summary>${loggLista(hist.slice(0, 80))}</details>` : ''}
+  </section>`;
+}
 // Potten (Carl 2026-11-13): "lägga in en pott med pengar, sen ska det dras av varje gång ett pass körs, det ska finnas
 // historik hos klienten och Haris". Pass kvar räknas på barnets pris just nu, så ett höjt pris ger färre pass.
 const fmtNar = n => { const [dd, t] = String(n || '').split('T'); const [, mm, dag] = (dd || '').split('-').map(Number); return mm ? `${dag} ${MAN_K[mm - 1]} ${t || ''}`.trim() : ''; };
@@ -334,7 +366,7 @@ function staendePanel(d) {
     <div class="section-head"><h3>Stående tider</h3><span class="small muted">${lista.length || ''}</span></div>
     ${onsk.length ? `<div class="note small" style="margin:0 0 10px"><b>Föräldern önskar:</b><ul class="list small" style="margin-top:6px">${onsk.map(o => `<li class="row"><span class="grow"><b>${esc(staendeText(o))}</b>${fam.length > 1 ? ` · ${esc(namnFor(o.barnIds))}` : ''}<div class="muted">${esc(o.av || 'Föräldern')} · ${esc(fmtTid(o.t))}</div></span>
       <button type="button" class="btn grad" data-action="klient-onskan-ja" data-oid="${o.id}">Godkänn</button> <button type="button" class="film" data-action="klient-onskan-nej" data-oid="${o.id}">Neka</button></li>`).join('')}</ul></div>` : ''}
-    <p class="small muted" style="margin:0 0 8px">En stående tid bokas automatiskt varje vecka (eller varannan) där tiden finns och är ledig, innan veckan öppnas för andra. Den betalas som när du bokar: paketet, potten eller Swish. Föräldern får en notis.</p>
+    <p class="small muted" style="margin:0 0 8px">En stående tid bokas automatiskt varje vecka (eller varannan) där tiden finns och är ledig, innan veckan öppnas för andra. ${d.saldoLage ? 'Ett pass dras från saldot när passet har körts. Föräldern får en notis.' : 'Den betalas som när du bokar: paketet, potten eller Swish. Föräldern får en notis.'}</p>
     ${lista.length ? `<ul class="list small">${lista.map(e => `<li class="row"><span class="grow"><b>${esc(staendeText(e))}</b>${fam.length > 1 ? ` · ${esc(namnFor(e.barnIds))}` : ''}${e.undantag?.length ? `<div class="muted">Avbokad vecka ${e.undantag.map(v => Number(v.split('-W')[1])).join(', ')}</div>` : ''}</span>
       <button type="button" class="film" data-action="klient-staende-bort" data-sid="${e.id}">✕</button></li>`).join('')}</ul>` : ''}
     ${svar ? `<div class="note small" style="margin:10px 0">${svar.bokade.length ? `<b>Bokad:</b> ${svar.bokade.map(esc).join(', ')}.` : 'Inga kommande veckor med den tiden än. Den bokas när du lägger ut veckorna.'}${svar.missade.length ? `<div style="margin-top:4px"><b>Kunde inte bokas:</b> ${svar.missade.map(esc).join('; ')}.</div>` : ''}</div>` : ''}
@@ -464,13 +496,19 @@ function mediaSektion(d) {
     <div class="section-head"><h2>Filmer och ljud</h2>${lok.length && r2Pa() ? `<button class="btn" data-action="klient-media-upp">Ladda upp ${lok.length} väntande</button>` : ''}</div>
     ${lok.length && !r2Pa() ? `<div class="note warn small">${lok.length} ${lok.length === 1 ? 'inspelning ligger' : 'inspelningar ligger'} bara på den här enheten tills fillagringen (R2) är påslagen. Då kan de laddas upp härifrån.</div>` : ''}
     ${st.upp ? `<div class="note small">${esc(st.upp)}</div>` : ''}
+    ${m.length ? mediaMappar(d, m) : ''}
     <div class="media-lista">
       ${lok.map(x => `<div class="media-item lokal" data-lokal="${x.id}"><div class="small"><b>${x.typ === 'audio' ? '🎙' : '🎥'} ${esc(x.titel || x.filnamn)}</b><div class="muted">${esc((x.t || '').slice(0, 16).replace('T', ' '))} · på den här enheten${x.storlek ? ` · ${(x.storlek / 1e6).toFixed(1)} MB` : ''}</div></div><div class="btn-row two" style="margin:8px 0 0"><button class="btn secondary" data-action="klient-media-spela" data-lokal="${x.id}" data-typ="${x.typ}">Spela upp</button><button class="film" data-action="klient-media-lokal-bort" data-lokal="${x.id}">Ta bort</button></div></div>`).join('')}
-      ${m.map(x => `<div class="media-item"><div class="small"><b>${x.typ === 'audio' ? '🎙' : '🎥'} ${esc(x.titel || x.namn)}</b><div class="muted">${esc((x.t || '').slice(0, 16).replace('T', ' '))}${x.delad === false ? ' · inte delad' : ''}</div></div>
-        ${x.typ === 'audio' ? `<audio controls preload="none" src="${esc(x.url)}"></audio>` : `<div class="player portrait manuell" style="max-height:46vh;margin:8px 0"><video controls playsinline preload="metadata" src="${esc(x.url)}" poster="${esc(x.poster || '')}"></video></div>`}
-        <p class="small" style="margin:4px 0 0"><a data-action="klient-media-bort" data-mid="${x.id}" href="#/admin/klient/${d.id}">Ta bort</a></p></div>`).join('')}
     </div>
   </section>`;
+}
+
+// Filmerna i mappar per pass (Haris 2026-12-09: "dagens datum - tema" som man klickar på)
+function mediaMappar(d, m) {
+  const mappar = passMappar(m, d.planer || []);
+  const vald = st.mapp && mappar.find(x => x.id === st.mapp);
+  if (vald) return mappInnehall(vald, { tillbaka: 'klient-mapp-stang', rad: x => standardRad(x, ` <a class="small" data-action="klient-media-bort" data-mid="${esc(x.id)}" href="#/admin/klient/${d.id}">Ta bort</a>`, 'klient-mapp-spela') });
+  return `<div class="mapp-lista-pass">${mappar.map(x => mappKort(x, 'klient-mapp')).join('')}</div>`;
 }
 
 /* ---------- boka åt klienten ---------- */
@@ -615,6 +653,21 @@ async function klienterActionNu(action, el, e) {
     else toast(`Gick inte: ${r.fel}`);
     route(); return true;
   }
+  if (action === 'klient-mapp') { st.mapp = el.dataset.mapp; route(); document.querySelector('.mapp-sida')?.scrollIntoView({ block: 'start' }); return true; }
+  if (action === 'klient-mapp-stang') { e?.preventDefault?.(); st.mapp = null; route(); return true; }
+  if (action === 'klient-mapp-spela') { mappSpela(el); return true; }
+  if (action === 'klient-saldo') {
+    el.disabled = true;
+    const r = await api.admin.post(`/admin/klient/${k.id}/saldo`, { antal: +el.dataset.antal });
+    el.disabled = false;
+    if (r.ok) { d.saldo = r.saldo; st.laddat = false; ui.klientAndrad?.(); toast(`${+el.dataset.antal > 0 ? `+${el.dataset.antal}` : el.dataset.antal} pass · ${r.saldo.kvar} kvar`); } else toast(`Gick inte: ${r.fel}`);
+    route(); return true;
+  }
+  if (action === 'klient-inteav') {
+    const r = await api.admin.post('/admin/bokning/inteav', { v: el.dataset.v, slot: el.dataset.slot, inteAv: !!el.dataset.inte });
+    if (r.ok) { await uppdatera(); st.laddat = false; ui.klientAndrad?.(); toast(r.inteAv ? 'Passet blev inte av och dras inte' : 'Passet dras igen'); } else toast(`Gick inte: ${r.fel}`);
+    route(); return true;
+  }
   if (action === 'klient-tidpaket') {
     const satt = el.dataset.satt || (el.dataset.paket ? 'paket' : 'styck');
     const r = await api.admin.post(`/admin/klient/${k.id}/tidpaket`, { v: el.dataset.v, slot: el.dataset.slot, satt, paket: satt === 'paket' });
@@ -695,6 +748,12 @@ export async function klienterSubmit(kind, f, fd) {
 }
 async function klienterSubmitNu(kind, f, fd) {
   const { toast, route, go } = ui;
+  if (kind === 'klient-saldo-satt') {
+    const d = st.vald; if (!d) return true;
+    const r = await api.admin.post(`/admin/klient/${d.klient.id}/saldo`, { satt: fd.get('satt') });
+    if (r.ok) { d.saldo = r.saldo; st.laddat = false; ui.klientAndrad?.(); toast(`Saldot är ${r.saldo.kvar} pass`); } else toast(`Gick inte: ${r.fel}`);
+    route(); return true;
+  }
   if (kind === 'klient-staende') {
     const k = st.vald?.klient; if (!k) return true;
     const knapp = f.querySelector('button[type=submit]'); if (knapp) knapp.disabled = true;

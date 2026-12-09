@@ -731,7 +731,7 @@ function merPage() {
   ${store.session?.user?.klientId ? guidePanel('foralder') : ''}
   <section class="cards">
     ${store.session?.user?.klientId ? rad('/utveckling', '📈', 'Utveckling', 'Nivå hos Haris, bedömningar över tid, filmer och ljud från passen') : ''}
-    ${(() => { const m = minaNu(); const kvar = (m.paket || []).reduce((n, p) => n + p.kvar, 0) + (m.pott?.passKvar || 0); return m.klient && ((m.paket || []).length || m.pott || (m.klient.passLogg || []).length) ? rad('/mina-pass', '🎟', m.pott ? `Mina pass: ${kr(m.pott.saldo)} i potten` : `Mina pass: ${kvar} kvar`, m.pott ? `Räcker till ${m.pott.passKvar} pass · potten, paket och historik` : 'Paket, inlagda pass och historik') : ''; })()}
+    ${(() => { const m = minaNu(); if (m.saldo) return rad('/mina-pass', '🎟', `Mina pass: ${m.saldo.kvar} kvar`, 'Bokade pass och historik'); const kvar = (m.paket || []).reduce((n, p) => n + p.kvar, 0) + (m.pott?.passKvar || 0); return m.klient && ((m.paket || []).length || m.pott || (m.klient.passLogg || []).length) ? rad('/mina-pass', '🎟', m.pott ? `Mina pass: ${kr(m.pott.saldo)} i potten` : `Mina pass: ${kvar} kvar`, m.pott ? `Räcker till ${m.pott.passKvar} pass · potten, paket och historik` : 'Paket, inlagda pass och historik') : ''; })()}
     ${rad('/spelarkort', '🪪', 'Spelarkortet', 'Betyg, XP, märken och svit')}
     ${rad('/bibliotek', '📚', 'Biblioteket', 'Passen, egna träningar och egna planer')}
     ${rad('/filmer', '🎬', 'Filmer från Haris', 'Alla publicerade filmer med taggar')}
@@ -1185,7 +1185,8 @@ function raderaPage() {
     <div class="eyebrow">Konto</div>
     <h1>Radera mitt konto</h1>
     <p>Då tas kontot bort hos Haris: ${esc(store.session.user?.barn || 'barnets')} uppgifter, nivå och bedömningar, filmer och ljud från passen, delade pass och kommande bokningar. Det går inte att ångra.</p>
-    ${pott?.saldo || kvarPass ? `<div class="note">Ni har ${[pott?.saldo ? `${kr(pott.saldo)} kvar i potten` : '', kvarPass ? `${kvarPass} pass kvar` : ''].filter(Boolean).join(' och ')}. Prata med Haris om pengarna innan du raderar.</div>` : ''}
+    ${m.saldo?.kvar > 0 ? `<div class="note">Ni har ${m.saldo.kvar} pass kvar hos Haris. Prata med honom om dem innan du raderar.</div>` : ''}
+    ${!m.saldo && (pott?.saldo || kvarPass) ? `<div class="note">Ni har ${[pott?.saldo ? `${kr(pott.saldo)} kvar i potten` : '', kvarPass ? `${kvarPass} pass kvar` : ''].filter(Boolean).join(' och ')}. Prata med Haris om pengarna innan du raderar.</div>` : ''}
     <p class="small muted">Vill ni bara sluta få notiser räcker det att stänga av dem under Notiser. Mer om vad som sparas står i <a href="integritet.html">integritetspolicyn</a>.</p>
     <button class="btn danger block" data-action="konto-radera">Radera mitt konto</button>
   </section>`;

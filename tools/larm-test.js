@@ -4,6 +4,8 @@
 // Kör lokalt som passfilm-test.js (wrangler dev med TEST_LAGE:1, PUSH_BASE:http://127.0.0.1:8799, serve.py 8808).
 const { chromium, devices } = require('playwright');
 const http = require('http');
+const SALDO = /const SALDO_LAGE = true/.test(require('fs').readFileSync(require('path').join(__dirname, '../server/cap-api/src/index.js'), 'utf8')); // saldo: sen avbokning drar ett pass
+const kvarAv = r => SALDO ? r.saldo.kvar : (r.paket || []).reduce((n, p) => n + p.kvar, 0);
 const base = 'http://127.0.0.1:8808/';
 const API = 'http://127.0.0.1:8787';
 const TEL = '070-444 55 63', TELN = '+46704445563';
@@ -76,22 +78,24 @@ const lokal = d => d.toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' }).r
 
   // ---- sen avbokning: obetalt pass, Swish ----
   pushLogg.length = 0;
+  const s0 = kvarAv(await j('GET', '/mina', null, ftok));
   const sen = await j('POST', '/boka/avboka', { v: V, slot: s18, testNu: new Date(start18.getTime() - 5 * 3600e3).toISOString() }, ftok);
-  koll('avbokning 5 timmar före: passet ska betalas', sen.ok && /ska betalas \(850 kr\)/.test(sen.sen || ''), JSON.stringify(sen));
+  if (SALDO) { const s1 = kvarAv(await j('GET', '/mina', null, ftok)); koll('saldo: avbokning 5 timmar före drar ett pass', sen.ok && /ett pass dras/.test(sen.sen || '') && s1 === s0 - 1, `${s0} → ${s1} · ${sen.sen}`); }
+  else koll('avbokning 5 timmar före: passet ska betalas', sen.ok && /ska betalas \(850 kr\)/.test(sen.sen || ''), JSON.stringify(sen));
   const w = (await adm('GET', '/admin/veckor')).veckor.find(x => x.v === V);
   koll('tiden är ledig igen', !w.slots.find(s => s.id === s18).bokad);
   koll('Haris får «Sen avbokning»', pushLogg.some(x => x.title === 'Sen avbokning' && /mindre än 24 timmar/.test(x.text)), pushLogg.map(x => x.title).join(' | '));
 
   // ---- sen avbokning från paketet: passet räknas ----
-  await adm('POST', `/admin/klient/${ella}/paket`, { namn: '10 pass', antal: 10, pris: 6900, betald: true });
+  if (!SALDO) await adm('POST', `/admin/klient/${ella}/paket`, { namn: '10 pass', antal: 10, pris: 6900, betald: true });
   await adm('POST', `/admin/klient/${ella}/boka`, { v: V, slot: s18 });
-  const fore = (await j('GET', '/mina', null, ftok)).paket.reduce((n, p) => n + p.kvar, 0);
+  const fore = kvarAv(await j('GET', '/mina', null, ftok));
   const senP = await j('POST', '/boka/avboka', { v: V, slot: s18, testNu: new Date(start18.getTime() - 3 * 3600e3).toISOString() }, ftok);
-  const efter = (await j('GET', '/mina', null, ftok)).paket.reduce((n, p) => n + p.kvar, 0);
-  koll('paket: sen avbokning räknas som ett pass (ett mindre kvar)', senP.ok && /paketet/.test(senP.sen || '') && efter === fore - 1, `${fore} → ${efter} · ${senP.sen}`);
+  const efter = kvarAv(await j('GET', '/mina', null, ftok));
+  koll('paket: sen avbokning räknas som ett pass (ett mindre kvar)', senP.ok && (SALDO ? /ett pass dras/ : /paketet/).test(senP.sen || '') && efter === fore - 1, `${fore} → ${efter} · ${senP.sen}`);
   await adm('POST', `/admin/klient/${ella}/boka`, { v: V, slot: s18 });
   const tidig = await j('POST', '/boka/avboka', { v: V, slot: s18, testNu: new Date(start18.getTime() - 30 * 3600e3).toISOString() }, ftok);
-  const efter2 = (await j('GET', '/mina', null, ftok)).paket.reduce((n, p) => n + p.kvar, 0);
+  const efter2 = kvarAv(await j('GET', '/mina', null, ftok));
   koll('avbokning 30 timmar före: passet tillbaka', tidig.ok && !tidig.sen && efter2 === efter, `${efter} → ${efter2}`);
 
   // ---- föräldern: restiden och syskon i Inställningar ----

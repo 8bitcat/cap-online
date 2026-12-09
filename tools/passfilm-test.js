@@ -161,7 +161,8 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   koll('föräldern får notis när Haris svarar', pushLogg.some(x => /Haris svarade/.test(x.title || '')));
 
   // ---- filmbanken ----
-  await a.goto(base + 'index.html#/admin/filmbank'); await a.waitForSelector('.fb-kort', { timeout: 12000 }).catch(() => {});
+  await a.goto(base + 'index.html#/admin/filmbank'); await a.waitForSelector('[data-action=fb-vy][data-vy=lista]', { timeout: 12000 }).catch(() => {});
+  await a.click('[data-action=fb-vy][data-vy=lista]').catch(() => {}); await a.waitForSelector('.fb-kort', { timeout: 12000 }).catch(() => {});
   const fbText = norm(await a.textContent('main'));
   const kort = (await a.$$('.fb-kort')).length;
   koll('filmbanken: mätaren och filmerna', fbText.includes('av 10 GB') && kort >= 4, `${kort} kort`);

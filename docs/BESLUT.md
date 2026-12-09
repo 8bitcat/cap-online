@@ -3,6 +3,40 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-09 – pass-saldo: Haris fyller på, ett pass dras när passet körts
+
+- **Varför** (Haris: "jag bara fyller på med pass och för varje gång en träning har tagit plats går ett pass bort…
+  resten med summa osv kan tas bort"). Paket, pott, Swish och priser var för krångligt för hur han faktiskt jobbar.
+- **Vad:** varje familj har ett saldo. Haris fyller på under klientens sida, "Pass kvar": +10, +20, +1, −1 eller
+  "Ändra saldot till". Föräldern får en notis när pass fylls på. Ett pass dras när passets sluttid har passerat.
+  Blev passet inte av trycker Haris "Blev inte av" under Idag eller på klientens sida, och passet räknas inte.
+  Föräldern ser saldot på startsidan, spelarkortet, bokningssidan och Mina pass (bokade + historik).
+- **Sen avbokning** (mindre än 24 timmar före, regeln från 24 nov): tiden blir ledig, men ett pass dras ändå, som en
+  rad "Sen avbokning …" i saldot. Ångrar man inom 15 minuter efter bokningen dras inget.
+- **Startvärde:** det som var kvar i paketen den 9 dec 00:00. Ett tidigare köpt paket blir alltså saldo.
+- **(antagande)** Dragningen sker automatiskt när passet körts, inte när Haris trycker något. Det är det Haris
+  beskrev, och "Blev inte av" täcker undantagen.
+- **(antagande)** Föräldern kan boka även vid 0. Saldot blir då negativt och visas som "N pass att fylla på", så
+  Haris ser vad familjen är skyldig. Att stoppa bokningen vid 0 är en rad om Haris hellre vill det.
+- **(antagande)** Swish, priser, paket och potten döljs för föräldrar och i Haris klientsida (`SALDO_LAGE` i servern).
+  Koden ligger kvar och slås på igen med flaggan. Statistiken visar "pass påfyllda" i stället för intäkter.
+- **Test:** `tools/saldo-test.js` (ersätter `passkvar-test.js`). `paket-`, `swish-`, `pott-` och `block-test` testar
+  den gamla betalmodellen och går inte igenom med saldot påslaget.
+
+## 2026-12-09 – filmerna i mappar: "datum – tema"
+
+- **Varför** (Haris ville ha filmerna som "dagens datum - tema"). Klientens sida och Filmbanken visar nu en mapp per
+  pass, till exempel "tis 8 dec – Dagens moment. Avslut", med filmerna grupperade per moment och numrerade.
+  Temat är passets namn, eller det moment som filmats mest om passet heter något allmänt ("Pass 8 dec").
+  Filmbanken har kvar listan bakom knappen "Alla filmer". **Test:** `tools/filmupp-test.js`.
+
+## 2026-12-09 – passet tappar aldrig sina inspelningar
+
+- **Problem:** Hektors pass stod utan filmer fast de låg uppladdade. Ett pass sparat från en gammal kopia i appen
+  skrev över inspelningarna, och ett block fick bara ha 12 filmer.
+- **Vad:** servern slår ihop inspelningarna i stället för att skriva över dem, fyller på passet ur klientens filmlista
+  när det läses, och tar 80 filmer per block och 20 per pass. Commit `a7c64fe`.
+
 ## 2026-12-08 – statistik för Haris
 
 - **Varför** (Carl: "en statistiksida för haris.. bara på hans del där han kan se dagar veckor måander, nya kunder
@@ -36,7 +70,7 @@ bekräftat är markerade **(antagande)**.
   Haris" i gult när det är slut. Rutan leder till Mina pass och står "Köp nya" bara om Haris har paket att köpa i appen.
   Familjer utan paket eller pott ser ingen ruta. "pass loggade" heter nu "egna träningar" och
   "planerade pass" heter "egna planer" (Carl: "ja döp om den"), eftersom båda bara räknar egen träning.
-- **Test:** `tools/passkvar-test.js`.
+- **Test:** `tools/passkvar-test.js` (nu `saldo-test.js`).
 
 ## 2026-12-07 – klockan: olästa notiser, listan, siffran på appikonen
 
