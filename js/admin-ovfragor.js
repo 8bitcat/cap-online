@@ -43,7 +43,7 @@ const ALLMANT = [
 
 const lista = x => Array.isArray(x) ? x : (x === '' || x == null ? [] : [x]);
 const nivor = v => lista(v?.niva).map(Number).filter(Boolean).sort((a, b) => a - b);
-let st = { allmant: {}, hamtat: 0, hamtar: false, flik: 'lista', filter: 'alla', utkast: null, filmer: null, r2: null, laddar: null };
+let st = { allmant: {}, hamtat: 0, hamtar: false, flik: 'lista', filter: 'alla', sok: '', utkast: null, filmer: null, passfilmer: null, r2: null, laddar: null };
 let ui = null;
 export function ovfInit(deps) { ui = deps; }
 
@@ -121,6 +121,20 @@ function falt(v) {
 }
 
 // filmerna som finns att välja: CAP-passets filmer och filmerna i biblioteket
+// Haris inspelningar från passen (Carl 2026-12-09: övningsbanken från datorn, "lägga till filmer och allting som hör
+// till en övning"): det han filmat på passen kan bli övningens film. Nyast först, bara filmer som är uppladdade.
+const fmtDag = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }); };
+function passfilmval() {
+  if (!st.passfilmer) {
+    st.passfilmer = [];
+    api.admin.get('/admin/passfilmer').then(r => {
+      st.passfilmer = (r?.filmer || []).filter(m => m.url && m.typ !== 'audio').map(m => ({ url: m.url, poster: m.poster || '', barn: String(m.barn || '').split(' ')[0],
+        namn: [String(m.barn || '').split(' ')[0], fmtDag(m.plan?.datum || m.t), m.moment || m.namn || 'Inspelning'].filter(Boolean).join(' · ') }));
+      if (st.passfilmer.length && location.hash.startsWith('#/admin/fragor/')) ritaOm();
+    });
+  }
+  return st.passfilmer;
+}
 function filmval() {
   if (!st.filmer) {
     st.filmer = [];
@@ -131,7 +145,8 @@ function filmval() {
   return st.filmer;
 }
 function filmPanel(v, id) {
-  const val = filmval();
+  const val = filmval(), egna = passfilmval(), egen = v.film && egna.find(f => f.url === v.film.url);
+  const opt = f => `<option value="${esc(f.url)}" ${v.film?.url === f.url ? 'selected' : ''}>${esc(f.namn)}</option>`;
   const ladda = st.laddar ? `<div class="progress"><i style="width:${Math.round((st.laddar.andel || 0) * 100)}%"></i></div><p class="small muted" style="margin:4px 0 0">${esc(st.laddar.text)}</p>` : '';
   return `<section class="panel ovf-filmpanel">
     <div class="section-head"><h3 style="margin:0">🎥 Film</h3>${v.film ? '<button type="button" class="film" data-action="ovf-filmbort">Ta bort filmen</button>' : ''}</div>
@@ -139,11 +154,13 @@ function filmPanel(v, id) {
       <div class="btn-row" style="justify-content:center;margin-top:8px"><button type="button" class="btn secondary" id="ovfKlipp">▶ Spela klippet</button></div>
       <p class="small muted" style="text-align:center;margin:6px 0 0">${esc(v.film.namn || '')}</p>` : '<p class="small muted" style="margin:0">Övningen har ingen film än.</p>'}
     <div class="field" style="margin:12px 0 0"><label for="ovfFilmVal">${v.film ? 'Byt till en annan film' : 'Välj en film som redan finns'}</label>
-      <select id="ovfFilmVal" data-action-change="ovf-filmval"><option value="">Välj film…</option>${val.map(f => `<option value="${esc(f.url)}" ${v.film?.url === f.url ? 'selected' : ''}>${esc(f.namn)}</option>`).join('')}</select></div>
+      <select id="ovfFilmVal" data-action-change="ovf-filmval"><option value="">Välj film…</option>${egna.length ? `<optgroup label="CAP-passet och biblioteket">${val.map(opt).join('')}</optgroup><optgroup label="Dina inspelningar från passen">${egna.map(opt).join('')}</optgroup>` : val.map(opt).join('')}</select></div>
+    ${egen ? `<p class="note warn small" style="margin:8px 0 0">Filmen visar ${esc(egen.barn || 'ett barn')}. Används övningen i stigen eller under Träna något specifikt ser andra familjer den, så fråga föräldern först.</p>` : ''}
     <div style="margin-top:12px"><b class="small">Eller ladda upp en ny film</b>
       ${st.r2 === false ? '<p class="small muted" style="margin:4px 0 0">Uppladdning kräver att filmlagringen är påslagen. Carl slår på den.</p>'
         : kanKomprimera() ? `<div class="btn-row two" style="margin-top:6px"><button type="button" class="btn secondary" data-action="ovf-filma" data-kalla="kamera" data-id="${esc(id)}">🎥 Filma</button><button type="button" class="btn secondary" data-action="ovf-filma" data-kalla="bibliotek" data-id="${esc(id)}">📁 Från telefonen</button></div>`
-        : `<label class="btn secondary block" style="margin-top:6px" for="ovfFil">📁 Välj en film</label><input type="file" id="ovfFil" accept="video/*" hidden data-id="${esc(id)}">`}
+        : `<label class="btn secondary block" style="margin-top:6px" for="ovfFil">📁 Välj en film</label><input type="file" id="ovfFil" accept="video/*" hidden data-id="${esc(id)}">
+          <p class="small muted ovf-dra" style="margin:6px 0 0">Eller dra filmen hit. Från datorn laddas filmen upp i full storlek, så klipp den kort först (under en minut räcker oftast).</p>`}
       ${ladda}</div>
   </section>`;
 }
@@ -172,8 +189,8 @@ export function ovfView(id) {
       <a class="back" href="#/admin/fragor">‹ Alla övningar</a>
       <div class="eyebrow">${o.egen ? 'Egen övning' : `Övning ${i + 1} av ${ov.length}`}${o.kalla && !o.egen ? ` · ${esc(o.kalla)}` : ''}</div><h1 style="margin:0">${esc(v.namn || o.namn)}</h1>
     </section>
-    ${filmPanel(v, id)}
-    <section class="panel ovf-form" id="ovfFalt" data-id="${esc(id)}">${falt(v)}</section>
+    <div class="ovf-redigera">${filmPanel(v, id)}
+    <section class="panel ovf-form" id="ovfFalt" data-id="${esc(id)}">${falt(v)}</section></div>
     <section class="btn-row two ovf-knappar"><button class="btn secondary" data-action="ovf-spara">Spara</button><button class="btn grad" data-action="ovf-nasta">Spara och nästa ›</button></section>
     <section style="text-align:center;margin-top:8px"><button type="button" class="film" data-action="ovf-bort" data-id="${esc(id)}">🗑 Ta bort övningen</button>
       ${o.andrad && !o.egen ? `<p class="small muted" style="margin:8px 0 0"><a href="#" data-action="ovf-aterstall" data-id="${esc(id)}">Ångra mina ändringar</a> och gå tillbaka till originalet.</p>` : ''}</section>`;
@@ -190,8 +207,12 @@ export function ovfView(id) {
       <div class="field"><label for="ovf-mer">Något annat om övningarna eller passen?</label><textarea id="ovf-mer">${esc(a.mer || '')}</textarea></div></section>
       <section><button class="btn grad block" data-action="ovf-sparaallm">Spara svaren</button></section>`;
   }
-  const passar = o => st.filter === 'alla' || (st.filter === 'kvar' ? !status(o) : !!status(o));
-  let html = huvud() + `<section><div class="chips">${[['alla', 'Alla'], ['kvar', 'Inte ändrade'], ['andrade', 'Ändrade och nya']].map(([k, t]) => `<button class="chip ${st.filter === k ? 'on' : ''}" data-action="ovf-filter" data-f="${k}">${t}</button>`).join('')}</div>`;
+  const ord = st.sok.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const sokText = o => [o.namn, o.desc, o.typ, ...(o.typer || []), ...(o.fardighet || []), ...(o.faser || []), o.fas, o.kommentar].filter(Boolean).join(' ').toLowerCase();
+  const passar = o => (st.filter === 'alla' || (st.filter === 'utanfilm' ? !o.film : st.filter === 'kvar' ? !status(o) : !!status(o))) && ord.every(w => sokText(o).includes(w));
+  let html = huvud() + `<section><input type="search" id="ovfSok" class="ovf-sok" placeholder="Sök övning, färdighet eller anteckning" value="${esc(st.sok)}" autocomplete="off">
+    <div class="chips">${[['alla', 'Alla'], ['utanfilm', 'Saknar film'], ['kvar', 'Inte ändrade'], ['andrade', 'Ändrade och nya']].map(([k, t]) => `<button class="chip ${st.filter === k ? 'on' : ''}" data-action="ovf-filter" data-f="${k}">${t}</button>`).join('')}</div>`;
+  if (!ov.some(o => passar(o) && GRUPPER.some(([, test]) => test(o)))) html += '<p class="muted small">Ingen övning matchar.</p>';
   for (const [titel, test] of GRUPPER) {
     const alla = ov.filter(test), rad = alla.filter(passar);
     if (!rad.length) continue;
@@ -240,12 +261,25 @@ export function ovfAfterRender(view) {
     view.querySelector('#ovfKlipp')?.addEventListener('click', () => { lasFalt(); vid.currentTime = +film().start || 0; stopp = +film().slut || null; vid.play().catch(() => {}); });
   }
   const fil = view.querySelector('#ovfFil');
-  if (fil) fil.addEventListener('change', () => laddaUpp(fil));
+  if (fil) fil.addEventListener('change', () => laddaUpp(fil.files?.[0]));
+  // dra en film från datorn till filmrutan
+  const panel = view.querySelector('.ovf-filmpanel');
+  if (panel && fil) {
+    const pa = e => { e.preventDefault(); panel.classList.add('dra'); }, av = () => panel.classList.remove('dra');
+    panel.addEventListener('dragover', pa); panel.addEventListener('dragenter', pa); panel.addEventListener('dragleave', av);
+    panel.addEventListener('drop', e => { e.preventDefault(); av(); const f = [...(e.dataTransfer?.files || [])].find(x => /^video\//.test(x.type) || /\.(mp4|mov|m4v|webm)$/i.test(x.name)); if (f) laddaUpp(f); else ui.toast('Dra en film (mp4 eller mov)'); });
+  }
+  // sök i listan: listan ritas om, rutan behåller fokus och markören
+  const sok = view.querySelector('#ovfSok');
+  if (sok) sok.addEventListener('input', () => {
+    st.sok = sok.value; const pos = sok.selectionStart; ritaOm();
+    const ny = $('#ovfSok'); if (ny) { ny.focus(); try { ny.setSelectionRange(pos, pos); } catch { /* ok */ } }
+  });
 }
 
 // ladda upp en film från webbläsaren (okomprimerad) eller med appen (komprimerad, app 1.4)
-async function laddaUpp(input) {
-  const file = input.files?.[0]; if (!file || !st.utkast) return;
+async function laddaUpp(file) {
+  if (!file || !st.utkast || st.laddar) return;
   lasFalt();
   st.laddar = { andel: 0, text: `Laddar upp ${mb(file.size)}…` }; ritaOm();
   const r = await laddaUppFilm(`ov-${st.utkast.id}`, file, k => { st.laddar = { andel: k, text: `Laddar upp… ${Math.round(k * 100)} %` }; const bar = $('.ovf-filmpanel .progress i'); if (bar) bar.style.width = `${Math.round(k * 100)}%`; });
@@ -302,7 +336,7 @@ export async function ovfAction(action, el, e) {
   }
   if (action === 'ovf-filmval') {
     lasFalt();
-    const f = (st.filmer || []).find(x => x.url === el.value);
+    const f = [...(st.filmer || []), ...(st.passfilmer || [])].find(x => x.url === el.value);
     if (f && st.utkast) { st.utkast.v.film = { namn: f.namn, url: f.url, poster: f.poster, start: 0, slut: '' }; toast('Filmen är vald. Sätt klippets början och slut, och tryck Spara.'); ritaOm(); }
     return true;
   }

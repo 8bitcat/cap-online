@@ -246,7 +246,7 @@ function renderTabs() {
 }
 
 function activeTab(path) {
-  if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide') || path.startsWith('/admin/statistik')) return '/admin/mer'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
+  if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide') || path.startsWith('/admin/statistik')) return '/admin/mer'; if (path.startsWith('/admin/fragor')) return '/admin/ovningar'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
   const alias = { '/plan': '/planera', '/modul': '/utbildning', '/nasta-steg': '/bibliotek', '/spelarkort': '/spelarkort', '/passet': '/', '/notiser': '/bibliotek', '/med-haris': '/boka', '/mina-pass': '/boka', '/utveckling': '/' };
   Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/notis/': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
   for (const k in alias) if (path.startsWith(k)) return alias[k];

@@ -926,6 +926,16 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .ovf-pill.klar { color: var(--ok, #4ade80); border-color: currentColor; }
 .ovf-pill.bort { color: #f87171; border-color: currentColor; }
 .ovf-pill.osaker { color: #fbbf24; border-color: currentColor; }
+.ovf-sok { width: 100%; margin: 0 0 10px; }
+.ovf-redigera { display: grid; gap: 16px; }
+.ovf-filmpanel.dra { outline: 2px dashed var(--brand); outline-offset: 4px; }
+/* Övningsbanken från datorn: filmen till vänster och står kvar, fälten till höger */
+@media (min-width: 1000px) {
+  .ovf-redigera { grid-template-columns: minmax(320px, 400px) 1fr; align-items: start; }
+  .ovf-redigera .ovf-filmpanel { position: sticky; top: 12px; margin: 0; }
+  .ovf-redigera .ovf-form { margin: 0; }
+  .ovf-redigera .player.portrait { max-height: 58vh; }
+}
 .ovf-knappar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--bg) 35%); padding-top: 14px; }
 
 /* Guiden för Haris (Mer → Hur gör jag?, #/admin/guide) */

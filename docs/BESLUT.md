@@ -3,6 +3,17 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-09 – övningsbanken från datorn
+
+- **Varför** (Carl till Haris 8 dec: "övningsbanken in i appen och att du kan arbeta med den via datorn och lägga till
+  filmer och allting som hör till en övning", Carl 9 dec: "bra arbeta med den"). Att ändra övningar fanns sedan 25 nov,
+  men på datorn tog filmen hela skärmen och fälten låg långt nedanför.
+- **Vad:** på bred skärm står filmen till vänster och ligger kvar medan Haris skrollar i fälten till höger. Listan har
+  sök och filtret "Saknar film". Filmen kan också vara en av Haris inspelningar från passen, och en film från datorn kan
+  dras till filmrutan. Menyn visar Övningar i stället för Klienter. **Test:** `tools/ovbank-dator-test.js`.
+- **(antagande)** När en inspelning från ett pass blir övningens film visas en varning om vilket barn som syns, eftersom
+  andra familjer ser filmen om övningen ligger i stigen eller biblioteket. Haris frågar föräldern; appen stoppar inget.
+
 ## 2026-12-09 – pass-saldo: Haris fyller på, ett pass dras när passet körts
 
 - **Varför** (Haris: "jag bara fyller på med pass och för varje gång en träning har tagit plats går ett pass bort…
