@@ -866,6 +866,38 @@ function fyllPlanMedia(plan, med) {
   for (const b of plan.block) b.media?.sort((a, c) => (a.t || '').localeCompare(c.t || ''));
   return plan;
 }
+// Ta bort en inspelning ur ett pass på riktigt (Haris 2026-12-11: «radera inspelningar direkt efteråt om jag inte är
+// nöjd eller om jag råkar spela in något»). PUT kan inte göra det, eftersom behallMedia lägger tillbaka det som saknas.
+// Raden försvinner ur passet och ur klientens filmlista (som fyllPlanMedia läser) och filen ur R2 (se filenAnvands).
+function taUrPlan(plan, mid) {
+  let hittad = null;
+  const ut = lista => (lista || []).filter(x => { if (x.id === mid) { hittad = hittad || x; return false; } return true; });
+  plan.media = ut(plan.media);
+  for (const b of plan.block || []) if (b.media) b.media = ut(b.media);
+  return hittad;
+}
+// Filen i R2 kan delas: en film som gått till Träna själv (film:*) eller blivit övningens film i övningsbanken
+// (obank:o:*, sedan 2026-12-09) pekar på samma /media/<key>. Då får filen ligga kvar när inspelningen tas bort.
+async function filenAnvands(env, key) {
+  const adr = `/media/${key}`;
+  const [filmer, ovningar] = await Promise.all([hamtaAlla(env, 'film:'), hamtaAlla(env, 'obank:o:')]);
+  return filmer.some(f => [f.video?.url, f.video?.poster].some(u => String(u || '').endsWith(adr)))
+    || ovningar.some(o => [o.film?.url, o.film?.poster].some(u => String(u || '').endsWith(adr)));
+}
+async function taBortFil(env, key) {
+  if (!key || !env.MEDIA || await filenAnvands(env, key)) return;
+  await env.MEDIA.delete(key).catch(() => {}); await env.DB.delete('r2:anvant');
+}
+async function taBortInspelning(env, plan, mid) {
+  const iPlan = taUrPlan(plan, mid);
+  const med = plan.uid ? (await env.DB.get(`med:${plan.uid}`, 'json')) || [] : [];
+  const m = med.find(x => x.id === mid);
+  if (m) {
+    await taBortFil(env, m.key);
+    await env.DB.put(`med:${plan.uid}`, JSON.stringify(med.filter(x => x.id !== mid)));
+  }
+  return !!(iPlan || m);
+}
 async function planerMedMedia(env, planer) {
   const uids = [...new Set(planer.map(x => x.uid).filter(Boolean))];
   const med = Object.fromEntries(await Promise.all(uids.map(async u => [u, (await env.DB.get(`med:${u}`, 'json')) || []])));
@@ -1915,7 +1947,9 @@ export default {
           }
           if (req.method === 'DELETE' && sub) {
             const m = alla.find(x => x.id === sub);
-            if (m?.key && env.MEDIA) { await env.MEDIA.delete(m.key).catch(() => {}); await env.DB.delete('r2:anvant'); }
+            await taBortFil(env, m?.key);
+            // ur passet också, annars ligger raden kvar där utan fil (behallMedia släpper den aldrig)
+            if (m?.planId) { const pl = await env.DB.get(`plan:${m.planId}`, 'json'); if (pl && taUrPlan(pl, sub)) { pl.uppdaterad = nu(); await env.DB.put(`plan:${pl.id}`, JSON.stringify(pl)); } }
             const kvar = alla.filter(x => x.id !== sub); await env.DB.put(`med:${k.id}`, JSON.stringify(kvar)); return svar({ ok: true, media: kvar });
           }
           if (req.method === 'POST') {
@@ -2312,6 +2346,15 @@ export default {
         const plan = renPlan(d, { id: nyttId('p') });
         await env.DB.put(`plan:${plan.id}`, JSON.stringify(plan));
         return svar({ ok: true, plan });
+      }
+      const amb = /^\/admin\/plan\/([a-z0-9]+)\/media\/([a-z0-9]+)$/.exec(p);
+      if (amb && req.method === 'DELETE') {
+        const plan = await env.DB.get(`plan:${amb[1]}`, 'json');
+        if (!plan) return fel('passet finns inte', 404);
+        if (!(await taBortInspelning(env, plan, amb[2]))) return fel('inspelningen finns inte', 404);
+        plan.uppdaterad = nu();
+        await env.DB.put(`plan:${plan.id}`, JSON.stringify(plan));
+        return svar({ ok: true, plan: (await planerMedMedia(env, [plan]))[0] });
       }
       const asv = /^\/admin\/plan\/([a-z0-9]+)\/svar(?:\/([a-z0-9]+))?$/.exec(p);
       if (asv) {

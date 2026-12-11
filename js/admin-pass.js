@@ -2,7 +2,7 @@
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
 import { api } from './api.js';
-import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn } from './media.js';
+import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js';
 import { sattMal, ovning, bankNu, hamtaBank, klippHtml } from './ovningsbank.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -162,7 +162,7 @@ function kanslaPanel(p) {
     <div class="section-head"><h3 style="margin:0">🎙 Känslan från passet</h3><span class="small muted">${media.length ? `${media.length} inspelad${media.length > 1 ? 'e' : ''}` : ''}</span></div>
     <p class="small muted" style="margin:4px 0 8px">Säg med egna ord hur passet kändes. Föräldern hör det överst i passet när du delat det.</p>
     <button type="button" class="btn ${rec ? 'rec on' : 'secondary'} block" data-action="pass-kansla" data-plan="${p.id}" ${kanSpelaInLjud() ? '' : 'disabled'}>${rec ? `<i class="rec-dot"></i> Stoppa <span id="recTid">0:00</span>` : '🎙 Spela in'}</button>
-    ${media.length ? `<ul class="list small" style="margin-top:8px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow">${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || 'Inspelning')}<div class="muted">${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>${uppKnapp(m, p.id, '')}<button type="button" class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button></li>`).join('')}</ul>` : ''}
+    ${media.length ? `<ul class="list small" style="margin-top:8px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow">${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || 'Inspelning')}<div class="muted">${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>${uppKnapp(m, p.id, '')}<button type="button" class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button>${bortKnapp(m, p.id, '')}</li>`).join('')}</ul>` : ''}
   </div>`;
 }
 
@@ -234,6 +234,9 @@ function passKor(p) {
   </section>`;
 }
 
+// Ta bort en inspelning direkt efteråt (Haris 2026-12-11). Två tryck, som Ta bort passet. Inte den gamla b.film.
+// Servern låter filen ligga kvar om Träna själv eller en övning använder den.
+const bortKnapp = (m, planId, blockId) => m.id === 'film' ? '' : `<button type="button" class="film" data-action="pass-media-bort" data-plan="${planId}" data-block="${blockId}" data-mid="${m.id}">Ta bort</button>`;
 // Ladda upp en inspelning som ligger kvar i appen (t.ex. filmad innan lagringen var på)
 const uppKnapp = (m, planId, blockId) => !m.url && r2Pa() ? `<button type="button" class="film" data-action="pass-ladda-upp" data-plan="${planId}" data-block="${blockId}" data-mid="${m.id}">Ladda upp</button>` : '';
 
@@ -258,6 +261,7 @@ function inspelningar(p, b) {
     ${media.length ? `<ul class="list small" style="margin-top:10px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>
       ${m.id !== 'film' ? uppKnapp(m, p.id, b.id) : ''}
       ${m.url || m.id !== 'film' ? `<button class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button>` : ''}
+      ${bortKnapp(m, p.id, b.id)}
       ${m.typ === 'video' && m.url && !m.filmId ? `<button class="film" data-action="pass-till-bibliotek" data-block="${b.id}" data-mid="${m.id}">Till Träna själv</button>` : m.filmId ? '<span class="small muted">i biblioteket</span>' : ''}</li>`).join('')}</ul>` : ''}
   </div>`;
 }
@@ -433,6 +437,20 @@ export async function passAction(action, el, e) {
     const m = document.createElement(el.dataset.typ === 'audio' ? 'audio' : 'video');
     m.controls = true; m.playsInline = true; m.src = url; m.autoplay = true; m.style.cssText = 'grid-column:1/-1;width:100%;max-height:50vh;margin-top:8px;border-radius:10px;background:#000';
     rad.style.display = 'grid'; rad.appendChild(m); el.remove(); return true;
+  }
+  if (action === 'pass-media-bort') {
+    const sluta = () => { delete el.dataset.armed; el.textContent = 'Ta bort'; el.classList.remove('armed'); };
+    if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Tryck igen'; el.classList.add('armed'); setTimeout(() => { if (el.isConnected && !el.disabled) sluta(); }, 4000); return true; }
+    const pl = plan(el.dataset.plan); if (!pl) return true;
+    el.disabled = true; el.textContent = 'Tar bort…';
+    const utkast = st.redigerar?.id === pl.id ? ($('#passform') ? lasForm() : st.redigerar) : null;
+    const r = await api.admin.del(`/admin/plan/${pl.id}/media/${el.dataset.mid}`);
+    if (!r.ok) { el.disabled = false; sluta(); toast(`Gick inte: ${r.fel}`); return true; }
+    taBortLokal(el.dataset.mid);
+    const i = st.planer.findIndex(x => x.id === pl.id); if (i >= 0) st.planer[i] = r.plan;
+    // utkastet i formuläret får samma inspelningar, så att Spara inte skickar tillbaka raden
+    if (utkast) { utkast.media = r.plan.media; utkast.block.forEach(b => { const n = r.plan.block.find(x => x.id === b.id); if (n) b.media = n.media; }); st.redigerar = utkast; }
+    ui.klientAndrad?.(); toast('Inspelningen är borttagen'); route(); return true;
   }
   if (action === 'pass-ladda-upp') {
     const p = plan(el.dataset.plan); if (!p) return true;

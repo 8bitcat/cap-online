@@ -3,6 +3,18 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-11 – radera en inspelning direkt efteråt
+
+- **Varför** (Haris i WhatsApp 11 dec: "Vill kunna radera inspelningar direkt efteråt om jag inte är nöjd eller om jag
+  råkar spela in något"). Det gick bara att ta bort filmer i Filmbanken, och då låg raden kvar i passet.
+- **Vad:** «Ta bort» bredvid Spela, både i «Känslan från passet» och på momenten i Kör-läget. Ett tryck ger «Tryck igen»
+  (röd), ett andra inom fyra sekunder raderar, samma mönster som «Ta bort passet». Ingen confirm()-ruta.
+- **Servern:** `DELETE /admin/plan/<id>/media/<mid>` tar bort raden ur passet och klientens filmlista (`med:<uid>`) och
+  filen ur R2. En PUT av passet räcker inte, eftersom skyddet från 9 dec (`behallMedia`) lägger tillbaka det som
+  saknas. Filmbankens Ta bort tar nu också bort raden ur passet.
+- **Filen ligger kvar** om en film i Träna själv eller en övning i övningsbanken använder den (samma `/media/<key>`).
+- **Test:** `tools/passfilm-test.js`.
+
 ## 2026-12-09 – övningsbanken från datorn
 
 - **Varför** (Carl till Haris 8 dec: "övningsbanken in i appen och att du kan arbeta med den via datorn och lägga till

@@ -7,7 +7,7 @@ const { chromium, devices } = require('playwright');
 const http = require('http');
 const path = require('path');
 const base = 'http://127.0.0.1:8808/';
-const API = 'http://127.0.0.1:8787';
+const API = process.env.API || 'http://127.0.0.1:8787'; // API=… om 8787 är upptagen
 const UT = process.env.UT || __dirname;
 const TEL = '070-444 55 61', TELN = '+46704445561';
 
@@ -24,7 +24,7 @@ const mock = http.createServer((req, res) => {
 const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7) + 3); const f = new Date(Date.UTC(x.getUTCFullYear(), 0, 4)); return `${x.getUTCFullYear()}-W${String(1 + Math.round(((x - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7)).padStart(2, '0')}`; };
 
 (async () => {
-  await new Promise(r => mock.listen(8799, '127.0.0.1', r));
+  await new Promise(r => mock.listen(+process.env.PUSH_PORT || 8799, '127.0.0.1', r)); // PUSH_PORT om 8799 är upptagen
   const b = await chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const errs = [];
   let fel = 0;
@@ -32,6 +32,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   const norm = t => String(t || '').replace(/\s+/g, ' ').trim();
   const vantaToast = (p, t) => p.waitForFunction(t => (document.querySelector('#toast')?.textContent || '').replace(/\s+/g, ' ').includes(t), t, { timeout: 12000 }).then(() => true, () => false);
   const toast = p => p.$eval('#toast', e => e.textContent).then(norm).catch(() => '');
+  const tomToast = p => p.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.textContent = ''; });
 
   // ---- Haris i appen 1.4: CapFilm "filmar" och laddar upp en liten fil på riktigt till den lokala R2 ----
   const ctxH = await b.newContext({ ...devices['iPhone 13'], locale: 'sv-SE', permissions: ['microphone'] });
@@ -110,6 +111,16 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.click('[data-action=pass-bed-las]');
   koll('konbanan låst, jämförd med förra gången', await vantaToast(a, 'förra gången'), await toast(a));
   await a.click('[data-action=pass-filma][data-kalla=kamera]'); await vantaToast(a, 'Filmen är uppladdad');
+  // ljud på momentet av misstag, raderas direkt (Haris 2026-12-11)
+  await tomToast(a); await a.click('[data-action=pass-ljud]'); await a.waitForTimeout(1200); await a.click('[data-action=pass-ljud]');
+  await vantaToast(a, 'Ljudet är uppladdat'); await a.waitForTimeout(300);
+  const ljudId = (await adm('GET', `/admin/plan/${planId}`)).plan.block.find(x => x.id === konId).media.find(m => m.typ === 'audio')?.id;
+  await tomToast(a);
+  await a.click(`[data-action=pass-media-bort][data-mid="${ljudId}"]`);
+  await a.click(`[data-action=pass-media-bort][data-mid="${ljudId}"]`);
+  const raderat = await vantaToast(a, 'Inspelningen är borttagen');
+  const konEfter = (await adm('GET', `/admin/plan/${planId}`)).plan.block.find(x => x.id === konId).media;
+  koll('kör-läget: ljudet raderat, filmerna kvar', raderat && !!ljudId && !konEfter.some(m => m.id === ljudId) && konEfter.filter(m => m.typ === 'video').length === 1, konEfter.map(m => m.typ).join(','));
   await a.screenshot({ path: path.join(UT, 'passfilm-2-kor.png'), fullPage: true });
 
   // ---- passets sida: känslan från passet, kommentar, dela ----
@@ -118,10 +129,30 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.waitForTimeout(1500);
   await a.click('[data-action=pass-kansla]');
   koll('känslan från passet inspelad och uppladdad', await vantaToast(a, 'Inspelningen är sparad på passet'), await toast(a));
+  // en till som inte blev bra: radera med två tryck (Haris 2026-12-11)
+  await a.waitForTimeout(400); await tomToast(a);
+  await a.click('[data-action=pass-kansla]'); await a.waitForTimeout(1200); await a.click('[data-action=pass-kansla]');
+  await vantaToast(a, 'Inspelningen är sparad på passet'); await a.waitForTimeout(500);
+  const fore2 = (await adm('GET', `/admin/plan/${planId}`)).plan.media;
+  const fel2 = fore2.at(-1), medFore = (await adm('GET', `/admin/klient/${vide}`)).media || [];
+  const keyFel = medFore.find(m => m.id === fel2?.id)?.key;
+  koll('två känslor inspelade, båda i filmlistan', fore2.length === 2 && !!keyFel, `${fore2.length} st, key ${keyFel || '-'}`);
+  const knapp = `.panel.brand [data-action=pass-media-bort][data-mid="${fel2.id}"]`;
+  await a.click(knapp); await a.waitForTimeout(200);
+  koll('första trycket frågar bara', norm(await a.textContent(knapp)) === 'Tryck igen' && (await adm('GET', `/admin/plan/${planId}`)).plan.media.length === 2);
+  await a.screenshot({ path: path.join(UT, 'passfilm-2b-radera.png'), fullPage: true });
+  await tomToast(a); await a.click(knapp);
+  koll('andra trycket raderar', await vantaToast(a, 'Inspelningen är borttagen'), await toast(a));
+  const efter2 = (await adm('GET', `/admin/plan/${planId}`)).plan.media, medEfter = (await adm('GET', `/admin/klient/${vide}`)).media || [];
+  const r2Svar = await fetch(`${API}/media/${keyFel}`).then(r => r.status);
+  koll('borta ur passet, filmlistan och lagringen, den första kvar', efter2.length === 1 && efter2[0].id === fore2[0].id && !medEfter.some(m => m.id === fel2.id) && r2Svar === 404, `pass ${efter2.length}, R2 ${r2Svar}`);
+  koll('rutan visar en inspelning', (await a.$$('.panel.brand .media-rad')).length === 1);
+  await a.screenshot({ path: path.join(UT, 'passfilm-2c-raderad.png'), fullPage: true });
   await a.fill(`#svar-${konId}`, 'Snabbare fötter i dag!'); await a.click(`[data-action=pass-svar][data-block="${konId}"]`);
   koll('Haris kommentar sparad', await vantaToast(a, 'Föräldern ser det när passet är delat'), await toast(a));
   await a.check('input[name=delad]'); await a.click('form[data-form=pass-spara] button[type=submit]');
   await vantaToast(a, 'delat med föräldern'); await a.waitForTimeout(800);
+  koll('Spara tar inte tillbaka den raderade', (await adm('GET', `/admin/plan/${planId}`)).plan.media.length === 1);
   koll('föräldern får notis när passet delas', pushLogg.some(x => /Passet från Haris/.test(x.title || '')), pushLogg.map(x => x.title).join(' | '));
 
   // ---- föräldern ----
@@ -142,7 +173,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   const tider = await f.$$eval('.pf-tid', r => r.map(x => x.textContent));
   koll('tiden ovanpå konbanefilmen', tider.some(t => /^Konbana · \d+,\d s$/.test(t)), tider.join(' | '));
   koll('jämförelse med första gången', !!(await f.$('.pf-jamfor')) && (await f.$$('.pf-jamfor video')).length === 2);
-  koll('Haris om passet (ljudet) överst', !!(await f.$('.panel.brand audio')));
+  koll('Haris om passet (ljudet) överst, bara det som är kvar', (await f.$$('.panel.brand audio')).length === 1, `${(await f.$$('.panel.brand audio')).length} ljud`);
   koll('Haris kommentar på momentet', norm(await f.textContent('main')).includes('Snabbare fötter i dag!'));
   await f.fill(`#svar-${konId}`, 'Han har tränat hemma varje dag!'); await f.click(`[data-action=boka-svar][data-block="${konId}"]`);
   koll('förälderns kommentar skickad', await vantaToast(f, 'Skickat till Haris'), await toast(f));
@@ -175,6 +206,20 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.screenshot({ path: path.join(UT, 'passfilm-4-jamfor.png'), fullPage: true });
   await a.click('[data-action=fb-jamfor-stang]'); await a.click('[data-action=fb-filter][data-f=alla]'); await a.waitForTimeout(400);
   await a.screenshot({ path: path.join(UT, 'passfilm-5-filmbank.png'), fullPage: true });
+
+  // ---- Filmbankens Ta bort tar också bort filmen ur passet ----
+  await adm('DELETE', `/admin/klient/${vide}/media/mfore01`);
+  const foreEfter = (await adm('GET', `/admin/plan/${fore.plan.id}`)).plan;
+  koll('Filmbanken: borttagen film försvinner ur passet', !foreEfter.block[0].media?.some(m => m.id === 'mfore01'), JSON.stringify(foreEfter.block[0].media || []));
+
+  // ---- en passfilm som blivit övningens film: raden försvinner ur passet, filen ligger kvar ----
+  const passNu = (await adm('GET', `/admin/plan/${planId}`)).plan;
+  const samtal = passNu.block.flatMap(x => x.media || []).find(m => m.typ === 'video' && m.url);
+  await adm('PUT', '/admin/ovningsbank/testradera', { namn: 'Testövning radera', film: { url: samtal.url, namn: 'samtal' }, egen: true });
+  const bortOv = await adm('DELETE', `/admin/plan/${planId}/media/${samtal.id}`);
+  const filKvar = await fetch(samtal.url.replace(/^https?:\/\/[^/]+/, API)).then(r => r.status);
+  koll('övningens film: borta ur passet, filen kvar', bortOv.ok && !bortOv.plan.block.some(x => (x.media || []).some(m => m.id === samtal.id)) && filKvar === 200, `R2 ${filKvar}`);
+  await adm('DELETE', '/admin/ovningsbank/testradera?egen=1');
 
   // ---- taket ----
   const full = await adm('POST', '/admin/upload/start', { klientId: vide, filnamn: 'stor.mp4', typ: 'video/mp4', storlek: 10e9 });

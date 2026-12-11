@@ -306,6 +306,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .divider { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 .footer { text-align: center; color: var(--faint); font-size: 12px; padding: 20px 0 8px; }
 a.armed { color: var(--danger); font-weight: 700; }
+button.film.armed { background: var(--danger); color: #fff; }
 body.no-tabs { padding-bottom: 0; }
 .tabs:empty { display: none; }
 .top-badge { cursor: pointer; background: transparent; font-family: inherit; }
