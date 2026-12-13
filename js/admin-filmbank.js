@@ -17,7 +17,8 @@ export function filmbankGlom() { st.hamtat = 0; }
 function hamta() {
   if (st.hamtar) { st.igen = true; return; }
   st.hamtar = true; st.igen = false;
-  const forut = JSON.stringify([st.filmer, st.lagring]);
+  // utan hämtad lista visar sidan "Hämtar filmerna…": rita alltid om då, även om listan inte ändrats
+  const forut = st.hamtat ? JSON.stringify([st.filmer, st.lagring]) : null;
   api.admin.get('/admin/passfilmer').then(r => { if (r.ok) { st.filmer = r.filmer; st.lagring = r.lagring; st.r2 = r.r2; st.hamtat = Date.now(); } })
     .finally(() => { st.hamtar = false; if (st.igen) { hamta(); return; } if (location.hash.startsWith('#/admin/filmbank') && JSON.stringify([st.filmer, st.lagring]) !== forut) { ritarOm = true; try { ui.route(); } finally { ritarOm = false; } } });
 }
@@ -82,7 +83,9 @@ export function filmbankView() {
 // Filmerna i mappar per pass (Haris 2026-12-09: "dagens datum - tema" som man klickar på och kommer in på alla
 // inspelningar från träningen). Inne i mappen: filmkorten per moment, med stjärna, jämför och ta bort som vanligt.
 function fbMappar(filmer) {
-  const mappar = passMappar(filmer.map(f => ({ ...f, planId: f.planId || f.plan?.id || '' })));
+  // passen med blockens tider, så att tiden syns under momentet bredvid filmen (Haris 2026-12-11)
+  const planer = [...new Map(filmer.filter(f => f.plan?.block).map(f => [f.plan.id, f.plan])).values()];
+  const mappar = passMappar(filmer.map(f => ({ ...f, planId: f.planId || f.plan?.id || '' })), planer);
   const vald = st.mapp && mappar.find(x => x.id === st.mapp);
   if (vald) return mappInnehall(vald, { tillbaka: 'fb-mapp-stang', rad: x => kort(x) });
   const flera = new Set(filmer.map(f => f.klientId)).size > 1;

@@ -2507,7 +2507,7 @@ export default {
           for (const m of med || []) {
             const pl = planer.find(x => x.id === m.planId), bl = pl?.block.find(b => b.id === m.blockId);
             const bd = (bed || []).find(b => (m.bedId && b.id === m.bedId) || (b.mediaId && b.mediaId === m.id) || (m.planId && b.planId === m.planId && b.blockId === m.blockId));
-            filmer.push({ ...m, klientId: k.id, barn: [k.barn, k.efternamn].filter(Boolean).join(' '), plan: pl ? { id: pl.id, titel: pl.titel, datum: pl.datum } : null, moment: bl?.titel || '', fardighet: bl?.fardighet || '',
+            filmer.push({ ...m, klientId: k.id, barn: [k.barn, k.efternamn].filter(Boolean).join(' '), plan: pl ? { id: pl.id, titel: pl.titel, datum: pl.datum, block: pl.block.map(b => ({ id: b.id, titel: b.titel, mal: b.mal || 0, tider: b.tider || [], resultat: b.resultat || null })) } : null, moment: bl?.titel || '', fardighet: bl?.fardighet || '',
               bed: bd ? { namn: bd.namn, medel: bd.medel, bast: bd.bast, datum: bd.datum } : null });
           }
         }

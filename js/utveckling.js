@@ -4,13 +4,30 @@ import { store } from './store.js';
 import { minaNu, hamtaMina } from './boka.js';
 import { diagram, sammanfattning } from './diagram.js';
 import { serieJamfor } from './passfilm.js';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela } from './passmappar.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const fmtIso = iso => { const [y, m, d] = String(iso || '').split('-'); return m ? `${+d} ${MAN[+m - 1]} ${y}` : ''; };
 const fmtSek = s => `${Number(s).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 let ui = null, C = null;
+let valdMapp = null;
 export function utvecklingInit(deps) { ui = deps; C = deps.content; }
+// Mapparna per pass (Haris 2026-12-11: "alla filmer och ljudinspelningar bara kommer upp utan att vara kopplade till
+// något specifikt område"): samma mappar som Haris har, med momenten och tiderna bredvid filmerna.
+export function utvecklingAction(action, el, e) {
+  if (action === 'utv-mapp') { valdMapp = el.dataset.mapp; ui.route(); document.querySelector('.mapp-sida')?.scrollIntoView({ block: 'start' }); return true; }
+  if (action === 'utv-mapp-stang') { e?.preventDefault?.(); valdMapp = null; ui.route(); document.querySelector('#utv-pass')?.scrollIntoView({ block: 'start' }); return true; }
+  if (action === 'utv-mapp-spela') { mappSpela(el); return true; }
+  return false;
+}
+function passSektion(media, planer) {
+  const mappar = passMappar(media, planer, { medTider: true });
+  const vald = valdMapp && mappar.find(x => x.id === valdMapp);
+  if (!mappar.length) return '<p class="muted small">Det Haris filmar, spelar in och tar tid på under era pass hamnar här, en mapp per pass.</p>';
+  if (vald) return mappInnehall(vald, { tillbaka: 'utv-mapp-stang', passLank: id => planer.some(pl => pl.id === id) ? `#/med-haris/${id}` : null, rad: x => standardRad(x, '', 'utv-mapp-spela') });
+  return `<div class="mapp-lista-pass">${mappar.map(x => mappKort(x, 'utv-mapp')).join('')}</div>`;
+}
 const nivaNamn = n => C?.game?.levels?.find(l => l.n === n)?.name || `Nivå ${n}`;
 
 // Syskon (2026-11-22): varje barn har sin egen nivå, sina bedömningar och filmer. Knapparna överst byter barn.
@@ -60,11 +77,9 @@ export function utvecklingPage(barnId) {
         </div>`;
       }).join('')}
   </section>
-  <section>
-    <h2>Filmer och ljud från passen</h2>
-    ${media.length ? `<div class="media-lista">${media.map(x => `<div class="media-item"><div class="small"><b>${x.typ === 'audio' ? '🎙' : '🎥'} ${esc(x.titel || x.namn)}</b><div class="muted">${esc((x.t || '').slice(0, 10))}</div></div>
-      ${x.typ === 'audio' ? `<audio controls preload="none" src="${esc(x.url)}"></audio>` : `<div class="player portrait manuell" style="max-height:50vh;margin:8px 0"><video controls playsinline preload="metadata" src="${esc(x.url)}" poster="${esc(x.poster || '')}"></video></div>`}</div>`).join('')}</div>`
-      : '<p class="muted small">Det Haris filmar och spelar in under era pass hamnar här.</p>'}
+  <section id="utv-pass">
+    <h2>Filmer, ljud och tider från passen</h2>
+    ${passSektion(media, planer)}
   </section>
   <section>
     <div class="section-head"><h2>Pass med Haris</h2><a class="small" href="#/boka">Boka ›</a></div>

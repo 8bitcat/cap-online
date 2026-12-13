@@ -9,7 +9,7 @@ import { kopplaJamfor } from './passfilm.js';
 import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js';
 import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js';
 import { tiderGlom } from './admin-tider.js';
-import { utvecklingInit, utvecklingPage } from './utveckling.js';
+import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js';
 import { api } from './api.js';
 import { kalAvsluta } from './kalender.js';
 import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js';
@@ -1688,6 +1688,7 @@ async function onAction(e) {
   if (action.startsWith('inst-')) { await installningarAction(action, el); return; }
   if (action.startsWith('block-')) { await blockAction(action, el); return; }
   if (action.startsWith('boka-')) { await bokaAction(action, el); return; }
+  if (action.startsWith('utv-')) { utvecklingAction(action, el, e); return; }
   if (action === 'gast') { e.preventDefault(); store.guest = true; store.proto = 'app'; toast('Du provar utan konto'); go('/'); return; }
   if (action === 'sms-ny' || action === 'sms-andra') { const path = location.hash.replace(/^#/, '') || '/'; await kontoAction(action, el, { toast, render: html => { view.innerHTML = html; afterRender(path); } }); return; }
   if (action === 'app-installera') { const ev = window.__capInstall; if (ev) { ev.prompt(); const r = await ev.userChoice.catch(() => ({})); window.__capInstall = null; toast(r.outcome === 'accepted' ? 'CAP installeras' : 'Du kan installera senare under Mer'); route(); } return; }

@@ -8,7 +8,7 @@ import { diagram, sammanfattning } from './diagram.js';
 import { betalStatus, kr } from './swish.js';
 import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js';
 import { saldoHistorik } from './saldo.js';
-import { passMappar, mappKort, mappInnehall, standardRad, mappSpela } from './passmappar.js';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -490,13 +490,14 @@ function bedomningar(d) {
 function mediaSektion(d) {
   const m = (d.media || []).slice().sort((a, b) => (b.t || '').localeCompare(a.t || ''));
   const lok = st.lokala || [];
-  if (!m.length && !lok.length) return `<section><h2>Filmer och ljud</h2><p class="muted small">Det du filmar och spelar in under passen hamnar här, och i förälderns app under Utveckling.</p></section>`;
+  const harTider = (d.planer || []).some(pl => pl.block?.some(b => blockTid(b)));
+  if (!m.length && !lok.length && !harTider) return `<section><h2>Filmer, ljud och tider</h2><p class="muted small">Det du filmar, spelar in och tar tid på under passen hamnar här per pass och moment, och i förälderns app under Utveckling.</p></section>`;
   return `
   <section>
-    <div class="section-head"><h2>Filmer och ljud</h2>${lok.length && r2Pa() ? `<button class="btn" data-action="klient-media-upp">Ladda upp ${lok.length} väntande</button>` : ''}</div>
+    <div class="section-head"><h2>Filmer, ljud och tider</h2>${lok.length && r2Pa() ? `<button class="btn" data-action="klient-media-upp">Ladda upp ${lok.length} väntande</button>` : ''}</div>
     ${lok.length && !r2Pa() ? `<div class="note warn small">${lok.length} ${lok.length === 1 ? 'inspelning ligger' : 'inspelningar ligger'} bara på den här enheten tills fillagringen (R2) är påslagen. Då kan de laddas upp härifrån.</div>` : ''}
     ${st.upp ? `<div class="note small">${esc(st.upp)}</div>` : ''}
-    ${m.length ? mediaMappar(d, m) : ''}
+    ${m.length || harTider ? mediaMappar(d, m) : ''}
     <div class="media-lista">
       ${lok.map(x => `<div class="media-item lokal" data-lokal="${x.id}"><div class="small"><b>${x.typ === 'audio' ? '🎙' : '🎥'} ${esc(x.titel || x.filnamn)}</b><div class="muted">${esc((x.t || '').slice(0, 16).replace('T', ' '))} · på den här enheten${x.storlek ? ` · ${(x.storlek / 1e6).toFixed(1)} MB` : ''}</div></div><div class="btn-row two" style="margin:8px 0 0"><button class="btn secondary" data-action="klient-media-spela" data-lokal="${x.id}" data-typ="${x.typ}">Spela upp</button><button class="film" data-action="klient-media-lokal-bort" data-lokal="${x.id}">Ta bort</button></div></div>`).join('')}
     </div>
@@ -505,7 +506,7 @@ function mediaSektion(d) {
 
 // Filmerna i mappar per pass (Haris 2026-12-09: "dagens datum - tema" som man klickar på)
 function mediaMappar(d, m) {
-  const mappar = passMappar(m, d.planer || []);
+  const mappar = passMappar(m, d.planer || [], { medTider: true });
   const vald = st.mapp && mappar.find(x => x.id === st.mapp);
   if (vald) return mappInnehall(vald, { tillbaka: 'klient-mapp-stang', rad: x => standardRad(x, ` <a class="small" data-action="klient-media-bort" data-mid="${esc(x.id)}" href="#/admin/klient/${d.id}">Ta bort</a>`, 'klient-mapp-spela') });
   return `<div class="mapp-lista-pass">${mappar.map(x => mappKort(x, 'klient-mapp')).join('')}</div>`;

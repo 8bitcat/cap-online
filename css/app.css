@@ -1013,3 +1013,6 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .fler-lista { display: flex; flex-wrap: wrap; gap: 6px; }
 .fler-lista .chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .fler-lista input { margin: 0; accent-color: var(--brand); }
+/* Tiden eller bedömningen under momentet i passets mapp (Haris 2026-12-11) */
+.mapp-tid { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 212, 203, .08); border: 1px solid rgba(0, 212, 203, .22); line-height: 1.5; }
+.mapp-tid b { color: var(--brand); }
