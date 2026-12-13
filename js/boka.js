@@ -15,6 +15,7 @@ import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js';
 import { blockFranMina } from './block.js';
 import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js';
 import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js';
+import { bekrafta } from './dialog.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAG = ['', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag', 'Söndag'];
@@ -492,9 +493,20 @@ async function bokaActionNu(action, el) {
     await hamtaVeckor(true); ritaKvar(); return true;
   }
   if (action === 'boka-avboka') {
-    if (!el.dataset.armed) {
+    // Sen avbokning: en ruta som måste godkännas med OK (Haris 2026-12-13), i stället för två tryck
+    if (senAvbokning(v, slot)) {
+      if (el.disabled) return true;
+      el.disabled = true;
+      const ja = await bekrafta({
+        titel: 'Sen avbokning',
+        text: 'Det är mindre än 24 timmar kvar till passet. Avbokar du nu debiteras passet ändå. Tryck OK för att avboka och godkänna det.',
+        ok: 'OK, avboka', avbryt: 'Behåll passet', fara: true,
+      });
+      el.disabled = false;
+      if (!ja) return true;
+    } else if (!el.dataset.armed) {
       el.dataset.armed = '1'; const t = el.textContent;
-      el.textContent = senAvbokning(v, slot) ? 'Under 24 h kvar: passet räknas. Tryck igen' : 'Tryck igen för att avboka';
+      el.textContent = 'Tryck igen för att avboka';
       el.classList.add('armed'); setTimeout(() => { delete el.dataset.armed; el.textContent = t; el.classList.remove('armed'); }, 5000); return true;
     }
     const r = await api.post('/boka/avboka', { v, slot }, token());

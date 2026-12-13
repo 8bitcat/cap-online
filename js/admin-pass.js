@@ -110,6 +110,7 @@ function passForm(p) {
           ${st.anvandare.length ? `<optgroup label="Gamla konton">${st.anvandare.map(u => `<option value="${u.uid}" ${p.uid === u.uid ? 'selected' : ''}>${esc(u.barn || '?')} · ${esc(u.email)}</option>`).join('')}</optgroup>` : ''}
           ${!st.klienter.length && !st.anvandare.length ? '<option value="">Inga klienter än, lägg in en under Klienter först</option>' : ''}
         </select></div>
+      ${flerSpelare(p)}
       <div class="field"><label for="ptitel">Titel</label><input type="text" id="ptitel" name="titel" value="${esc(p.titel)}"></div>
       <div class="field"><label for="pdatum">Datum</label><input type="date" id="pdatum" name="datum" value="${esc(p.datum)}"></div>
       <h3>Block</h3>
@@ -147,6 +148,25 @@ function passForm(p) {
   </section>`;
 }
 
+// Samma pass för flera spelare (Haris 2026-12-13: "planera pass för två pers men kan ej välja båda"). Varje spelare
+// får ett eget pass med samma block när Haris trycker Spara, så att filmer, tider och bedömningar hamnar på rätt spelare.
+function flerSpelare(p) {
+  const andra = st.klienter.filter(k => k.id !== p.uid);
+  if (!andra.length) return '';
+  const valda = p.fler || [];
+  return `<details class="field fler-spelare" ${valda.length ? 'open' : ''}>
+    <summary>👥 ${p.id ? 'Samma pass för fler spelare' : 'Fler spelare i passet'}${valda.length ? ` (${valda.length} vald${valda.length > 1 ? 'a' : ''})` : ''}</summary>
+    <p class="small muted" style="margin:6px 0">Varje spelare får ett eget pass med samma block när du sparar. Då hamnar filmer, tider och bedömningar på rätt spelare.</p>
+    <div class="fler-lista">${andra.map(k => `<label class="chip"><input type="checkbox" name="fler" value="${k.id}" ${valda.includes(k.id) ? 'checked' : ''}> ${esc(k.barn || '?')}</label>`).join('')}</div>
+  </details>`;
+}
+// Kopian till en annan spelare: blocken utan det som hör till ett genomfört pass
+const nyttBlockId = () => Math.random().toString(36).slice(2, 8);
+function kopiaFor(p, uid) {
+  const block = p.block.map(({ id, klar, tider, resultat, media, film, kommentar, ...b }) => ({ ...b, id: nyttBlockId() }));
+  return { titel: p.titel, datum: p.datum, uid, barn: klient(uid)?.barn || spelareNamn(uid), block, delad: p.delad, anteckning: p.anteckning };
+}
+
 // Kommentarerna på ett moment (blockId '' = passet i stort): Haris och föräldern (Carl 2026-11-24)
 function trad(p, blockId) {
   const lista = (plan(p.id)?.svar || p.svar || []).filter(x => (x.blockId || '') === blockId);
@@ -175,7 +195,8 @@ function lasForm() {
     return { ...g, typ: v('typ'), titel: v('titel'), desc: v('desc'), minuter: +v('minuter') || 0, fardighet: v('fardighet'), mal: +v('mal') || 0, varv: +v('varv') || 3 };
   });
   const uid = fd.get('uid') || p.uid;
-  return { ...p, uid, barn: klient(uid)?.barn || spelareNamn(uid) || p.barn, titel: fd.get('titel'), datum: fd.get('datum'), anteckning: fd.get('anteckning'), delad: fd.get('delad') === 'on', block };
+  const fler = fd.getAll('fler').filter(x => x && x !== uid);
+  return { ...p, uid, fler, barn: klient(uid)?.barn || spelareNamn(uid) || p.barn, titel: fd.get('titel'), datum: fd.get('datum'), anteckning: fd.get('anteckning'), delad: fd.get('delad') === 'on', block };
 }
 
 /* ---------- kör-läget ---------- */
@@ -481,7 +502,13 @@ export async function passSubmit(kind, f, fd) {
   if (kind !== 'pass-spara') return false;
   const p = lasForm();
   if (!p.uid) { ui.toast('Välj en spelare. Lägg in klienten under Klienter först om den saknas.'); return true; }
-  const r = await sparaPlan(p);
+  const { fler = [], ...plan1 } = p;
+  const r = await sparaPlan(plan1);
   if (!r.ok) { ui.toast(`Gick inte att spara: ${r.fel}`); return true; }
-  st.redigerar = null; ui.klientAndrad?.(); ui.toast(p.delad ? 'Sparat och delat med föräldern' : 'Sparat'); ui.go(`/admin/pass/${r.plan.id}`); return true;
+  const fel = [];
+  for (const uid of fler) { const k = await sparaPlan(kopiaFor(plan1, uid)); if (!k.ok) fel.push(klient(uid)?.barn || uid); }
+  const delat = p.delad ? ' och delat med föräldern' : '';
+  st.redigerar = null; ui.klientAndrad?.();
+  ui.toast(fel.length ? `Sparat, men inte för ${fel.join(', ')}` : fler.length ? `Sparat${delat}: ${fler.length + 1} pass, ett per spelare` : `Sparat${delat}`);
+  ui.go(`/admin/pass/${r.plan.id}`); return true;
 }

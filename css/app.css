@@ -1001,3 +1001,15 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .mapp-spelare { margin: 2px 0 8px; }
 .mapp-spelare video { width: 100%; max-height: 60vh; border-radius: 10px; background: #000; }
 .mapp-spelare audio { width: 100%; }
+
+/* Rutan som måste besvaras (dialog.js), t.ex. sen avbokning (Haris 2026-12-13) */
+.dlg-bg { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: rgba(3, 8, 14, .72); backdrop-filter: blur(4px); }
+.dlg { width: 100%; max-width: 400px; background: var(--panel, #0d1621); border: 1px solid rgba(0, 212, 203, .28); border-radius: 18px;
+  padding: 22px 20px 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+.dlg h2 { margin: 0 0 8px; font-size: 20px; }
+.dlg p { margin: 0 0 16px; color: var(--muted); line-height: 1.5; }
+.fler-spelare summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: 4px 0; }
+.fler-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.fler-lista .chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fler-lista input { margin: 0; accent-color: var(--brand); }
