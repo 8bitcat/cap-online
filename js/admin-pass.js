@@ -164,7 +164,22 @@ function flerSpelare(p) {
 const nyttBlockId = () => Math.random().toString(36).slice(2, 8);
 function kopiaFor(p, uid) {
   const block = p.block.map(({ id, klar, tider, resultat, media, film, kommentar, ...b }) => ({ ...b, id: nyttBlockId() }));
-  return { titel: p.titel, datum: p.datum, uid, barn: klient(uid)?.barn || spelareNamn(uid), block, delad: p.delad, anteckning: p.anteckning };
+  return { titel: p.titel, datum: p.datum, uid, barn: klient(uid)?.barn || spelareNamn(uid), block, delad: p.delad, anteckning: p.anteckning, grupp: p.grupp };
+}
+// De andra spelarnas pass i samma grupp (eller, för pass utan grupp, samma dag och rubrik), så att Haris kan ta tid
+// på alla i samma övning utan att gå ur Kör-läget (Haris 2026-12-13: "Skulle ta tid på båda idag men blev sådär")
+function syskon(p) {
+  return (st.planer || []).filter(x => x.id !== p.id && x.uid !== p.uid && (p.grupp ? x.grupp === p.grupp : !x.grupp && x.datum === p.datum && x.titel === p.titel));
+}
+function spelarVaxlare(p, i) {
+  const andra = syskon(p);
+  if (!andra.length) return '';
+  const alla = [p, ...andra].sort((a, b) => String(a.barn || '').localeCompare(String(b.barn || ''), 'sv'));
+  return `<div class="spelar-vaxlare" role="group" aria-label="Spelare">${alla.map(x => {
+    const bx = x.block[i], klar = bx && (bx.tider?.length || bx.resultat || bx.klar);
+    return x.id === p.id ? `<span class="chip on" aria-current="true">${esc(x.barn || '?')}${klar ? ' ✓' : ''}</span>`
+      : `<button type="button" class="chip" data-action="pass-byt-spelare" data-plan="${x.id}">${esc(x.barn || '?')}${klar ? ' ✓' : ''}</button>`;
+  }).join('')}</div>`;
 }
 
 // Kommentarerna på ett moment (blockId '' = passet i stort): Haris och föräldern (Carl 2026-11-24)
@@ -245,6 +260,7 @@ function passKor(p) {
     <h1>${esc(b.titel)}</h1>
     ${b.desc && b.typ !== 'ovning' && b.typ !== 'text' ? `<p class="muted">${esc(b.desc)}</p>` : ''}
     <div class="progress"><i style="width:${Math.round((i + 1) / p.block.length * 100)}%"></i></div>
+    ${spelarVaxlare(p, i)}
   </section>
   ${kropp ? `<section>${kropp}</section>` : ''}
   <section>${inspelningar(p, b)}</section>
@@ -412,6 +428,15 @@ export async function passAction(action, el, e) {
     await sparaPlan(p);
     st.kor.i = Math.max(0, Math.min(p.block.length - 1, st.kor.i + Number(el.dataset.d))); route(); return true;
   }
+  if (action === 'pass-byt-spelare') {
+    // samma block hos nästa spelare; kommentaren sparas först så den inte försvinner
+    const p = plan(st.kor.id), b = p?.block[st.kor.i];
+    const kom = $('#pkom')?.value;
+    if (b && kom !== undefined && kom !== (b.kommentar || '')) { b.kommentar = kom; await sparaPlan(p); }
+    const mal = plan(el.dataset.plan); if (!mal) return true;
+    st.kor = { id: mal.id, i: Math.min(st.kor.i, mal.block.length - 1) };
+    go(`/admin/pass/${mal.id}/kor`); return true;
+  }
   if (action === 'pass-avsluta') {
     const p = plan(st.kor.id), b = p.block[st.kor.i];
     const kom = $('#pkom')?.value; if (kom !== undefined) b.kommentar = kom; b.klar = true;
@@ -503,6 +528,7 @@ export async function passSubmit(kind, f, fd) {
   const p = lasForm();
   if (!p.uid) { ui.toast('Välj en spelare. Lägg in klienten under Klienter först om den saknas.'); return true; }
   const { fler = [], ...plan1 } = p;
+  if (fler.length && !plan1.grupp) plan1.grupp = 'g' + nyttBlockId();
   const r = await sparaPlan(plan1);
   if (!r.ok) { ui.toast(`Gick inte att spara: ${r.fel}`); return true; }
   const fel = [];

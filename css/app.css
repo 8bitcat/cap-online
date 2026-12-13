@@ -1016,3 +1016,8 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 /* Tiden eller bedömningen under momentet i passets mapp (Haris 2026-12-11) */
 .mapp-tid { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 212, 203, .08); border: 1px solid rgba(0, 212, 203, .22); line-height: 1.5; }
 .mapp-tid b { color: var(--brand); }
+
+/* Spelarväxlaren i Kör-läget: samma block hos nästa spelare i passet (Haris 2026-12-13) */
+.spelar-vaxlare { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.spelar-vaxlare .chip { min-height: 44px; padding: 0 16px; font-size: 1rem; cursor: pointer; }
+.spelar-vaxlare .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; }

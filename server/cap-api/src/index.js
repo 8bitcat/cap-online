@@ -912,6 +912,8 @@ function renPlan(d, gammal = {}) {
     bokning: d.bokning && typeof d.bokning === 'object' ? { v: ren(d.bokning.v, 10), slot: ren(d.bokning.slot, 12) } : (gammal.bokning || null),
     block: (Array.isArray(d.block) ? d.block : []).slice(0, 40).map(renBlock),
     delad: !!d.delad, anteckning: ren(d.anteckning, 1000),
+    // samma pass för flera spelare: kopiorna delar grupp, så Kör-läget kan växla spelare (Haris 2026-12-13)
+    grupp: ren(d.grupp, 16) || gammal.grupp || '',
     // ljud eller film för hela passet, t.ex. Haris röst om känslan från passet (Carl 2026-11-24)
     media: (Array.isArray(d.media) ? d.media : []).slice(0, 20).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
     // kommentarerna (Haris och föräldern) ändras bara genom /svar, aldrig genom att passet sparas
