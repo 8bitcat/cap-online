@@ -17,3 +17,6 @@ tools/.testkedja/
 
 # lokala hemligheter för wrangler dev (webbnotiser-testet)
 .dev.vars
+
+# CAP AI:s arbetsfiler (skärmbilder, uttag ur admin-API:t med kunddata) – committas aldrig
+.capai-ut/
