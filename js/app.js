@@ -97,7 +97,7 @@ const ICON = {
 };
 const TABS = {
   app: [['/', 'Hem', ICON.home], ['/stig', 'Träna själv', ICON.compass], ['/boka', 'Med Haris', ICON.cal], ['/mer', 'Mer', ICON.dots]],
-  admin: [['/admin/idag', 'Idag', ICON.home], ['/admin/klienter', 'Klienter', ICON.card], ['/admin/tider', 'Tider', ICON.cal], ['/admin/ovningar', 'Övningar', ICON.book], ['/admin/filmbank', 'Filmbank', ICON.film], ['/admin/mer', 'Mer', ICON.dots]],
+  admin: [['/admin/idag', 'Idag', ICON.home], ['/admin/klienter', 'Klienter', ICON.card], ['/admin/tider', 'Tider', ICON.cal], ['/admin/ovningar', 'Övningar', ICON.book], ['/admin/filmbank', 'Filmbank', ICON.film], ['/admin/x', 'X', ICON.dots], ['/admin/mer', 'Mer', ICON.dots]],
 };
 // ⇄ uppe vid klockan växlar mellan föräldravyn och Haris admin (Carl 2026-10-28). Varje sida minns var man var.
 const sista = { foralder: '/', haris: '/admin/idag' };
@@ -147,6 +147,7 @@ const routes = [
   [/^\/utveckling(?:\/([a-z0-9]+))?$/, utvecklingPage],
   [/^\/mina-pass$/, minaPassPage],
   [/^\/mer$/, merPage],
+  [/^\/omdomen$/, omdomenPage],
   [/^\/guide(?:\/([a-z]+))?$/, id => guideView(id, 'foralder')], // föräldrarnas guide, överst under Mer (2026-11-29)
   [/^\/film\/([a-z0-9]+)$/, id => filmPage(id)],
   [/^\/filmer$/, filmerPage],
@@ -248,7 +249,7 @@ function renderTabs() {
 function activeTab(path) {
   if (path.startsWith('/admin')) { if (/^\/admin\/(klient|pass)/.test(path)) return '/admin/klienter'; if (path.startsWith('/admin/guide') || path.startsWith('/admin/statistik')) return '/admin/mer'; if (path.startsWith('/admin/fragor')) return '/admin/ovningar'; const t = TABS.admin.map(x => x[0]).filter(h => path.startsWith(h))[0]; return t || '/admin/klienter'; }
   const alias = { '/plan': '/planera', '/modul': '/utbildning', '/nasta-steg': '/bibliotek', '/spelarkort': '/spelarkort', '/passet': '/', '/notiser': '/bibliotek', '/med-haris': '/boka', '/mina-pass': '/boka', '/utveckling': '/' };
-  Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/notiser': '/mer', '/notis/': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
+  Object.assign(alias, { '/guide': '/mer', '/spelarkort': '/mer', '/bibliotek': '/mer', '/foralder': '/mer', '/omdomen': '/mer', '/notiser': '/mer', '/notis/': '/mer', '/pin': '/mer', '/app': '/mer', '/pass': '/stig', '/passet': '/stig', '/film': '/stig', '/planera': '/stig', '/plan': '/stig' });
   for (const k in alias) if (path.startsWith(k)) return alias[k];
   const tabs = TABS.app;
   const hit = tabs.map(t => t[0]).filter(h => h !== '/' && path.startsWith(h)).sort((a, b) => b.length - a.length)[0];
@@ -735,6 +736,7 @@ function merPage() {
     ${rad('/spelarkort', '🪪', 'Spelarkortet', 'Betyg, XP, märken och svit')}
     ${rad('/bibliotek', '📚', 'Biblioteket', 'Passen, egna träningar och egna planer')}
     ${rad('/filmer', '🎬', 'Filmer från Haris', 'Alla publicerade filmer med taggar')}
+    ${store.session?.user?.klientId ? rad('/omdomen', '⭐', 'Omdömen om Haris', 'Läs vad andra föräldrar tycker och skriv ditt eget') : ''}
     ${rad('/foralder', '💛', 'Föräldraguiden', 'Kommunikation, feedback, motivation')}
     ${rad('/block', '🔓', 'Träningsblock', 'Fler steg på stigen: nivå 2–5, positionen och Hemma Plus')}
     ${rad('/installningar', '⚙️', 'Inställningar', 'Tillåtelser, notiser, kalendern och kontot')}
@@ -746,6 +748,39 @@ function merPage() {
   <p class="small muted" style="text-align:center;margin-top:24px">${kontoRad()}</p>
   <p class="small" style="text-align:center;margin-top:8px"><a href="support.html">Hjälp och kontakt</a> · <a href="integritet.html">Integritet</a>${store.session ? ' · <a href="#/radera">Radera mitt konto</a>' : ''}</p>
   ${footer()}`;
+}
+
+/* ---------- Omdömen om Haris: föräldrar skriver, andra föräldrar läser ---------- */
+
+const omd = { lista: null, hamtar: false, valt: 5 };
+function omdomenPage() {
+  if (!store.session?.token) return go('/login');
+  if (!omd.hamtar) {
+    omd.hamtar = true;
+    const k = kvar();
+    api.get('/omdomen', store.session.token).then(r => { omd.lista = r.ok ? r.omdomen : (omd.lista || []); omd.fel = r.ok ? '' : (r.fel || 'Gick inte att hämta'); })
+      .finally(() => { omd.hamtar = false; k(); });
+  }
+  const stjarnor = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const lista = omd.lista;
+  return `
+  <section><a class="back" href="#/mer">‹ Mer</a><div class="eyebrow">Omdömen</div><h1>Omdömen om Haris</h1>
+    <p class="small muted">Här skriver föräldrar vad de tycker om träningen. Bara ditt förnamn visas, aldrig barnets namn.</p></section>
+  <section class="panel">
+    <h3>Skriv ditt omdöme</h3>
+    <form data-form="omdome">
+      <div class="field"><label for="omd-betyg">Betyg</label>
+        <select id="omd-betyg" name="betyg">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${stjarnor(n)}</option>`).join('')}</select></div>
+      <div class="field"><label for="omd-text">Vad tycker du?</label><textarea id="omd-text" name="text" rows="4" maxlength="600" required></textarea></div>
+      <button class="btn grad block" type="submit">Skicka omdöme</button>
+    </form>
+  </section>
+  <section>
+    <h3>Vad andra föräldrar skriver</h3>
+    ${omd.fel ? `<p class="note warn small">${esc(omd.fel)}</p>` : ''}
+    ${!lista ? '<p class="muted small">Hämtar…</p>' : !lista.length ? '<p class="muted small">Inga omdömen än. Bli först!</p>'
+      : `<div class="cards">${lista.map(o => `<div class="card"><div class="card-body"><div class="eyebrow">${stjarnor(o.betyg)}</div><p style="margin:4px 0">${esc(o.text)}</p><div class="small muted">${esc(o.namn)} · ${esc(fmtDate((o.skapad || '').slice(0, 10)))}</div></div></div>`).join('')}</div>`}
+  </section>`;
 }
 
 /* ---------- Filmer från servern (adminsidan) ---------- */
@@ -1751,6 +1786,12 @@ async function onSubmit(e) {
   if (['login', 'glomt', 'losen'].includes(kind)) {
     const path = location.hash.replace(/^#/, '') || '/';
     await kontoSubmit(kind, f, fd, { toast, go, render: html => { view.innerHTML = html; afterRender(path); } });
+    return;
+  }
+  if (kind === 'omdome') {
+    const r = await api.post('/omdomen', { betyg: Number(fd.get('betyg')), text: fd.get('text') }, store.session?.token);
+    toast(r.ok ? 'Tack för ditt omdöme!' : `Gick inte: ${r.fel}`);
+    if (r.ok) { omd.lista = null; route(); }
     return;
   }
   const before = snapshot();

@@ -26,7 +26,7 @@ const fmtT = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2
 let TAGS = null;          // data/taggar.json
 let state = { flik: 'klienter', filmer: [], r2: false, sms: false, redigerar: null, laddat: false };
 let ui = null;            // { toast, route, go, content }
-const FLIKAR = [['idag', 'Idag'], ['statistik', 'Statistik'], ['klienter', 'Klienter'], ['tider', 'Tider'], ['ovningar', 'Övningar'], ['filmer', 'Filmer'], ['filmbank', 'Filmbank'], ['stigen', 'Stigen'], ['mer', 'Mer']];
+const FLIKAR = [['idag', 'Idag'], ['statistik', 'Statistik'], ['klienter', 'Klienter'], ['tider', 'Tider'], ['ovningar', 'Övningar'], ['filmer', 'Filmer'], ['filmbank', 'Filmbank'], ['stigen', 'Stigen'], ['x', 'X'], ['mer', 'Mer']];
 
 export async function adminInit(deps) {
   // när ett pass sparas/tas bort ska klientsidan hämtas om nästa gång
@@ -84,7 +84,7 @@ export function adminPage(flik = 'klienter', id, lage) {
   if (flik === 'klient') flik = 'klienter';
   if (!FLIKAR.some(([k]) => k === flik) && flik !== 'pass' && flik !== 'fragor' && flik !== 'guide') flik = 'klienter';
   state.flik = flik;
-  const rubrik = { idag: 'Dagens pass', statistik: 'Statistik', filmbank: 'Filmbanken', klienter: 'Klienter', tider: 'Tider att boka', ovningar: 'Övningsbanken', pass: 'Alla pass', filmer: 'Filmer', stigen: 'Träna själv-stigen', mer: 'Mer' }[flik];
+  const rubrik = { idag: 'Dagens pass', statistik: 'Statistik', filmbank: 'Filmbanken', klienter: 'Klienter', tider: 'Tider att boka', ovningar: 'Övningsbanken', pass: 'Alla pass', filmer: 'Filmer', stigen: 'Träna själv-stigen', x: 'X', mer: 'Mer' }[flik];
   if (flik === 'fragor') return ovfView(id); // egen rubrik och flikar
   if (flik === 'guide') return guideView(id); // guiden, nås överst under Mer
   const inre = flik === 'idag' ? idagView()
@@ -96,6 +96,7 @@ export function adminPage(flik = 'klienter', id, lage) {
     : flik === 'pass' ? passView(id, lage)
     : flik === 'filmer' ? filmerFlik()
     : flik === 'stigen' ? stigAdminView()
+    : flik === 'x' ? '<section class="panel"><p class="small muted">Här kommer X.</p></section>'
     : merFlik();
   const topp = id ? '' : `
   <section>

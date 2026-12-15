@@ -1703,6 +1703,26 @@ export default {
       return svar({ ok: true, user: userAvKlient(k) });
     }
 
+    // ---------- omdömen: föräldrar skriver om Haris, andra föräldrar läser (inloggade) ----------
+    if (p === '/omdomen' && (req.method === 'GET' || req.method === 'POST')) {
+      const se = await env.DB.get(`sess:${bearer(req)}`, 'json');
+      const k = se && await hamtaKlient(env, se.uid);
+      if (!k) return fel('inte inloggad', 401);
+      if (req.method === 'POST') {
+        const d = await json(); if (!d) return fel('trasig JSON');
+        const text = ren(d.text, 600); if (!text) return fel('skriv ditt omdöme');
+        const betyg = Math.min(5, Math.max(1, Math.round(Number(d.betyg) || 5)));
+        const id = `omdome:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+        // bara förälderns förnamn visas, aldrig barnets namn eller telefon
+        const namn = ren(String(k.foralder || '').split(' ')[0], 30) || 'En förälder';
+        await env.DB.put(id, JSON.stringify({ id, klientId: k.id, namn, betyg, text, skapad: nu() }));
+        tillHaris('Nytt omdöme', `${namn} skrev ett omdöme om dig i appen.`, '/admin/mer');
+        return svar({ ok: true });
+      }
+      const alla = (await hamtaAlla(env, 'omdome:')).sort((a, b) => (b.skapad || '').localeCompare(a.skapad || ''));
+      return svar({ ok: true, omdomen: alla.map(o => ({ id: o.id, namn: o.namn, betyg: o.betyg, text: o.text, skapad: o.skapad, mitt: o.klientId === k.id })) });
+    }
+
     // ---------- publika filmer ----------
     if (p === '/filmer' && req.method === 'GET') {
       const alla = await hamtaAlla(env, 'film:');
