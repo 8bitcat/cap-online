@@ -755,11 +755,12 @@ function merPage() {
 const omd = { lista: null, hamtar: false, valt: 5 };
 function omdomenPage() {
   if (!store.session?.token) return go('/login');
-  if (!omd.hamtar) {
+  // hämta högst var 30:e sekund: annars ritar svaret om sidan, som hämtar igen, i all oändlighet
+  if (!omd.hamtar && Date.now() - (omd.hamtat || 0) > 30000) {
     omd.hamtar = true;
     const k = kvar();
     api.get('/omdomen', store.session.token).then(r => { omd.lista = r.ok ? r.omdomen : (omd.lista || []); omd.fel = r.ok ? '' : (r.fel || 'Gick inte att hämta'); })
-      .finally(() => { omd.hamtar = false; k(); });
+      .finally(() => { omd.hamtar = false; omd.hamtat = Date.now(); k(); });
   }
   const stjarnor = n => '★'.repeat(n) + '☆'.repeat(5 - n);
   const lista = omd.lista;
@@ -1791,7 +1792,7 @@ async function onSubmit(e) {
   if (kind === 'omdome') {
     const r = await api.post('/omdomen', { betyg: Number(fd.get('betyg')), text: fd.get('text') }, store.session?.token);
     toast(r.ok ? 'Tack för ditt omdöme!' : `Gick inte: ${r.fel}`);
-    if (r.ok) { omd.lista = null; route(); }
+    if (r.ok) { omd.lista = null; omd.hamtat = 0; route(); }
     return;
   }
   const before = snapshot();
