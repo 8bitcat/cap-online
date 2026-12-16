@@ -169,7 +169,9 @@ function kopiaFor(p, uid) {
 // De andra spelarnas pass i samma grupp (eller, för pass utan grupp, samma dag och rubrik), så att Haris kan ta tid
 // på alla i samma övning utan att gå ur Kör-läget (Haris 2026-12-13: "Skulle ta tid på båda idag men blev sådär")
 function syskon(p) {
-  return (st.planer || []).filter(x => x.id !== p.id && x.uid !== p.uid && (p.grupp ? x.grupp === p.grupp : !x.grupp && x.datum === p.datum && x.titel === p.titel));
+  // utan grupp räknas bara pass på samma bokade tid: Majken har ett eget pass samma dag med samma rubrik (Haris 2026-12-16)
+  const tid = q => (q.bokning ? `${q.bokning.v}/${q.bokning.slot}` : '');
+  return (st.planer || []).filter(x => x.id !== p.id && x.uid !== p.uid && (p.grupp ? x.grupp === p.grupp : !x.grupp && x.datum === p.datum && x.titel === p.titel && tid(x) === tid(p)));
 }
 function spelarVaxlare(p, i) {
   const andra = syskon(p);
