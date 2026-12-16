@@ -822,12 +822,15 @@ async function sessionUser(env, req) {
   if (k) return userAvKlient(k);
   return env.DB.get(`user:${s.uid}`, 'json');
 }
+const BLOCK_KATEGORIER = ['Samtal', 'Uppvärmning', 'Bollkontroll', 'Teknik', 'Koordination', 'Fysik', 'Avslut'];
 function renBlock(b) {
   const typ = ['ovning', 'film', 'tid', 'samtal', 'text', 'bedomning'].includes(b.typ) ? b.typ : 'ovning';
   const ut = {
     id: /^[a-z0-9]{4,12}$/.test(String(b.id || '')) ? b.id : slump(6, SMA),
     typ, titel: ren(b.titel, 80), desc: ren(b.desc, 400), minuter: Math.max(0, Math.min(120, Math.round(+b.minuter || 0))),
     fardighet: ren(b.fardighet, 40), mal: Math.max(0, Math.round(+b.mal || 0)),
+    // träningskategorier, frivilliga och flera per block (Haris 2026-12-16). Gamla block har inga.
+    kategorier: BLOCK_KATEGORIER.filter(k => Array.isArray(b.kategorier) && b.kategorier.includes(k)),
     tider: (Array.isArray(b.tider) ? b.tider : []).slice(0, 20).map(t => ({ sek: Math.max(0, Math.round((+t.sek || 0) * 10) / 10), t: ren(t.t, 30) })),
     film: b.film && typeof b.film === 'object' ? { namn: ren(b.film.namn, 60), url: ren(b.film.url, 400), poster: ren(b.film.poster, 400), t: ren(b.film.t, 30), filmId: ren(b.film.filmId, 40) } : null,
     media: (Array.isArray(b.media) ? b.media : []).slice(0, 80).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), poster: ren(m.poster, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
