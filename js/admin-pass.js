@@ -8,6 +8,15 @@ import { sattMal, ovning, bankNu, hamtaBank, klippHtml } from './ovningsbank.js'
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+// Träningskategorier: frivilliga, flera per block (Haris 2026-12-16). Skilda från blocktypen och färdighetstaggen.
+export const KATEGORIER = ['Samtal', 'Uppvärmning', 'Bollkontroll', 'Teknik', 'Koordination', 'Fysik', 'Avslut'];
+const kategoriVal = b => `<div class="kat-val" role="group" aria-label="Kategorier (frivilligt)"><span class="muted small">Kategorier (frivilligt, välj en eller flera)</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${KATEGORIER.map(k => { const pa = (b.kategorier || []).includes(k); return `<label class="chip kat ${pa ? 'on' : ''}" style="cursor:pointer;position:relative"><input type="checkbox" data-kat="${k}" ${pa ? 'checked' : ''} style="position:absolute;opacity:0;pointer-events:none"><span class="kat-bock">${pa ? '✓ ' : ''}</span>${k}</label>`; }).join('')}</div></div>`;
+// Kryssa i och ur direkt, utan att formuläret ritas om (det som skrivits i andra rutor ligger kvar).
+if (typeof document !== 'undefined') document.addEventListener('change', e => {
+  const cb = e.target.closest?.('input[data-kat]'); if (!cb) return;
+  const l = cb.closest('label'); if (!l) return;
+  l.classList.toggle('on', cb.checked); const bock = l.querySelector('.kat-bock'); if (bock) bock.textContent = cb.checked ? '✓ ' : '';
+});
 export const TYP = { samtal: ['💬', 'Samtal på film'], bedomning: ['📊', 'Bedömning med tid'], film: ['🎥', 'Filma momentet'], tid: ['⏱', 'Tidtagning'], ovning: ['⚽', 'Övning'], text: ['📘', 'Anteckning'] };
 const fmtSek = s => `${Number(s).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 const fmtKlocka = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -121,6 +130,7 @@ function passForm(p) {
           <select data-b="typ">${Object.entries(TYP).map(([k, [ic, n]]) => `<option value="${k}" ${b.typ === k ? 'selected' : ''}>${ic} ${n}</option>`).join('')}</select>
           <input type="text" data-b="titel" value="${esc(b.titel)}" placeholder="${b.typ === 'bedomning' ? 'Vad mäts? T.ex. Konbana' : 'Rubrik'}">
           <input type="text" data-b="desc" value="${esc(b.desc || '')}" placeholder="Instruktion">
+          ${kategoriVal(b)}
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             <input type="number" data-b="minuter" value="${b.minuter || 0}" min="0" style="width:70px"> min
             <input type="text" data-b="fardighet" value="${esc(b.fardighet || '')}" placeholder="Färdighet (tagg)" style="flex:1;min-width:120px">
@@ -209,7 +219,8 @@ function lasForm() {
   const block = $$('#blocklista .blockrad').map(row => {
     const i = +row.dataset.i, g = p.block[i] || {};
     const v = k => row.querySelector(`[data-b=${k}]`)?.value;
-    return { ...g, typ: v('typ'), titel: v('titel'), desc: v('desc'), minuter: +v('minuter') || 0, fardighet: v('fardighet'), mal: +v('mal') || 0, varv: +v('varv') || 3 };
+    return { ...g, typ: v('typ'), titel: v('titel'), desc: v('desc'), minuter: +v('minuter') || 0, fardighet: v('fardighet'), mal: +v('mal') || 0, varv: +v('varv') || 3,
+      kategorier: KATEGORIER.filter(k => row.querySelector(`input[data-kat="${k}"]`)?.checked) };
   });
   const uid = fd.get('uid') || p.uid;
   const fler = fd.getAll('fler').filter(x => x && x !== uid);
