@@ -146,18 +146,40 @@ const IK_FLUPP = IK('<path d="M12 19V5M6 11l6-6 6 6"/>'), IK_FLNER = IK('<path d
 const harData = b => !!(b.tider?.length || b.resultat || b.media?.length || b.film || b.kommentar || b.klar);
 const erTom = b => !String(b.titel || '').trim() && !harData(b);
 const kommentarer = (p, b) => !p.id ? [] : (plan(p.id)?.svar || p.svar || []).filter(x => (x.blockId || '') === (b.id || ''));
+// Dokumentationen från ett genomfört pass (Haris 2026-12-18): film, ljud, bilder, tider och resultat visas när momentet
+// öppnas, så att passet går att granska utan att köra det igen. Bara visning, inget ändras.
+const dokRad = m => {
+  const namn = esc(m.namn || (m.typ === 'audio' ? 'Ljud' : m.typ === 'image' ? 'Bild' : 'Film'));
+  const nar = esc((m.t || '').slice(0, 16).replace('T', ' '));
+  const spelare = !m.url ? '<p class="small muted" style="margin:4px 0 0">Filen ligger inte på servern (laddades aldrig upp).</p>'
+    : m.typ === 'audio' ? `<audio controls preload="none" src="${esc(m.url)}" style="width:100%;margin-top:6px"></audio>`
+    : m.typ === 'image' ? `<img src="${esc(m.url)}" alt="${namn}" loading="lazy" style="width:100%;max-height:50vh;object-fit:contain;border-radius:10px;margin-top:6px">`
+    : `<video controls playsinline preload="none" src="${esc(m.url)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} style="width:100%;max-height:50vh;border-radius:10px;margin-top:6px;background:#000"></video>`;
+  return `<li class="dok-rad"><div class="small"><b>${m.typ === 'audio' ? '🎙' : m.typ === 'image' ? '📷' : '🎥'} ${namn}</b>${nar ? ` <span class="muted">· ${nar}</span>` : ''}</div>${spelare}</li>`;
+};
+function dokHtml(b) {
+  const media = blockMedia(b);
+  const tider = b.tider?.length ? `<p class="small" style="margin:6px 0 0">⏱ Tider: ${b.tider.map(t => `<b>${fmtSek(t.sek)}</b>`).join(', ')}</p>` : '';
+  const res = b.resultat ? `<p class="small" style="margin:6px 0 0">📊 <b>${esc(b.resultat.namn || 'Bedömning')}</b>: medel <b>${fmtSek(b.resultat.medel)}</b>, bäst ${fmtSek(b.resultat.bast)}<br><span class="muted">${(b.resultat.varv || []).map(fmtSek).join(' · ')}${b.resultat.jamfor ? ` · ${esc(b.resultat.jamfor)}` : ''}</span></p>` : '';
+  if (!media.length && !tider && !res) return '';
+  return `<div class="dok"><div class="small muted" style="margin-top:4px">Dokumentation</div>${tider}${res}${media.length ? `<ul class="list dok-lista" style="margin:0">${media.map(dokRad).join('')}</ul>` : ''}</div>`;
+}
+const passDok = p => {
+  const media = p.id ? (plan(p.id)?.media || p.media || []) : [];
+  return media.length ? `<details class="panel pant-ruta" style="margin-top:14px"><summary><b>Inspelningar från hela passet</b> <span class="small muted">· ${media.length}</span><span class="bh-pil" aria-hidden="true">${IK_NER}</span></summary><ul class="list dok-lista" style="margin:8px 0 0">${media.map(dokRad).join('')}</ul></details>` : '';
+};
 // Ett block: ihopfällt visas nummer, namn, kategorier, minuter och en kommentarsikon. Öppet visas fyra fält.
 // Gamla blocktyper, färdighetstaggen, mål och försök ligger kvar osynliga i det sparade blocket.
 function blockRad(p, b, i) {
   const open = st.oppetI === i, kom = kommentarer(p, b), nyast = kom.at(-1);
   const kat = (b.kategorier || []).join(' · ');
-  const info = [b.tider?.length ? `⏱ ${b.tider.length} tider` : '', b.resultat ? '📊 bedömning' : '', (b.media?.length || b.film) ? `🎥 ${(b.media?.length || 0) + (b.film ? 1 : 0)} inspelningar` : ''].filter(Boolean).join(' · ');
   return `<div class="bl blockrad ${open ? 'open' : ''}" data-i="${i}">
     <div class="bl-rad">
       <button type="button" class="blockhuvud" data-action="pass-oppna" data-i="${i}" aria-expanded="${open}">
         <span class="num">${i + 1}</span>
         <span class="bh-text"><b class="bh-titel ${b.titel ? '' : 'muted'}">${esc(b.titel || 'Individuellt moment')}</b><span class="small muted bh-kat">${esc(kat)}</span></span>
         <span class="bh-min small muted">${+b.minuter ? `${+b.minuter} min` : '– min'}</span>
+        ${blockMedia(b).length ? `<span class="bh-kom" title="Inspelningar på momentet">🎞${blockMedia(b).length}</span>` : ''}
         ${kom.length ? `<span class="bh-kom ${nyast?.av === 'foralder' ? 'ny' : ''}" title="Kommentarer på momentet">💬${kom.length}</span>` : ''}
         <span class="bh-pil" aria-hidden="true">${IK_NER}</span>
       </button>
@@ -168,7 +190,7 @@ function blockRad(p, b, i) {
       ${kategoriVal(b)}
       <div class="field"><label>Tid, minuter</label><input type="number" data-b="minuter" value="${+b.minuter || ''}" placeholder="0" min="0" max="120" inputmode="numeric" style="max-width:120px"></div>
       <div class="field"><label>Beskrivning (frivilligt)</label><textarea data-b="desc" rows="2">${esc(b.desc || '')}</textarea></div>
-      ${info ? `<div class="small muted">${info}</div>` : ''}
+      ${dokHtml(b)}
       ${kom.length ? trad(p, b.id) : ''}
       ${erTom(b) ? '' : `<button type="button" class="ikonknapp text" style="justify-self:start" data-action="pass-bort" data-i="${i}">${IK_BORT}<span>Ta bort blocket</span></button>`}
     </div>
@@ -200,6 +222,7 @@ function passForm(p) {
         <div class="plantid" id="plantid">${planTidHtml(p.block.reduce((n, b) => n + (+b.minuter || 0), 0), langd)}</div>
       </div>
       <div class="list" id="blocklista">${p.block.map((b, i) => blockRad(p, b, i)).join('')}</div>
+      ${passDok(p)}
       <div class="chips" style="margin-top:10px"><button type="button" class="chip brand" data-action="pass-nytt-block">+ Nytt block</button><button type="button" class="chip" data-action="pass-bank">+ 📚 Ur övningsbanken</button></div>
       <details class="panel pant-ruta" style="margin-top:14px"><summary><b>Anteckning till föräldern</b>${p.anteckning ? ' <span class="small muted">· ifylld</span>' : ''}<span class="bh-pil" aria-hidden="true">${IK_NER}</span></summary><div class="field" style="margin:10px 0 0"><textarea id="pant" name="anteckning" aria-label="Anteckning till föräldern" placeholder="Det här såg jag i dag, det här tränar ni på hemma…">${esc(p.anteckning || '')}</textarea></div></details>
       ${p.id ? `<details class="panel" style="margin-top:10px" ${kommentarer(p, { id: '' }).length ? 'open' : ''}><summary><b>Kommentarer om passet${kommentarer(p, { id: '' }).length ? ` (${kommentarer(p, { id: '' }).length})` : ''}</b></summary>${trad(p, '')}</details>${kanslaPanel(p)}` : ''}
