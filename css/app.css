@@ -299,6 +299,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
   border-radius: 999px; transition: .25s; max-width: calc(100% - 32px); text-align: center;
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast.liten { background: var(--card, #222); color: var(--text, #fff); border: 1px solid var(--line, rgba(255,255,255,.2)); font-weight: 500; font-size: 13px; padding: 5px 12px; }
 
 /* Diverse */
 .empty { text-align: center; padding: 30px 16px; color: var(--muted); }
@@ -626,6 +627,20 @@ input[type=time] { width: auto; min-height: 38px; padding: 6px 8px; }
 @media (prefers-reduced-motion: reduce) { .stig-node.next .stig-dot { animation: none; } }
 .stopur-klocka { font-size: 64px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .02em; margin: 10px 0; }
 .options.drom label span small { font-weight: 400; }
+/* Kör-läget: fem verktyg i en rad (Haris 2026-12-16) */
+.verktyg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.vk { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px 2px; border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.18)); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.vk-ik { font-size: 24px; line-height: 1; }
+.vk-namn { font-size: 12px; font-weight: 600; }
+.vk.on { background: var(--brand); color: var(--brand-ink, #fff); border-color: var(--brand); }
+.vk.rec { background: #e5484d; border-color: #e5484d; color: #fff; }
+.vk:disabled { opacity: .45; }
+.vk-n { position: absolute; top: 3px; right: 5px; font-style: normal; font-size: 11px; font-weight: 700; background: var(--brand); color: var(--brand-ink, #fff); border-radius: 9px; min-width: 16px; padding: 0 4px; text-align: center; }
+.vk.on .vk-n { background: #fff; color: var(--brand-deep, #067); }
+.stopur-topp { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.stopur-topp .grow { flex: 1; }
+.stopur-topp input { width: 64px; font: inherit; padding: 6px 8px; border-radius: 8px; }
+.stopur-topp input[type=text] { width: 100%; }
 
 /* Admin */
 .note { border-left: 3px solid var(--brand); background: rgba(0, 212, 203, .06); padding: 10px 12px; border-radius: 0 10px 10px 0; margin: 10px 0; }

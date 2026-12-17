@@ -21,7 +21,7 @@ export const TYP = { samtal: ['💬', 'Samtal på film'], bedomning: ['📊', 'B
 const fmtSek = s => `${Number(s).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 const fmtKlocka = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
-let st = { planer: [], anvandare: [], klienter: [], laddat: false, redigerar: null, kor: null, varv: {}, rec: null };
+let st = { planer: [], anvandare: [], klienter: [], laddat: false, redigerar: null, kor: null, varv: {}, verktyg: {}, rec: null };
 let ui = null;
 let tick = null;
 export function passInit(deps) { ui = deps; }
@@ -189,8 +189,9 @@ function spelarVaxlare(p, i) {
   const alla = [p, ...andra].sort((a, b) => String(a.barn || '').localeCompare(String(b.barn || ''), 'sv'));
   return `<div class="spelar-vaxlare" role="group" aria-label="Spelare">${alla.map(x => {
     const bx = x.block[i], klar = bx && (bx.tider?.length || bx.resultat || bx.klar);
-    return x.id === p.id ? `<span class="chip on" aria-current="true">${esc(x.barn || '?')}${klar ? ' ✓' : ''}</span>`
-      : `<button type="button" class="chip" data-action="pass-byt-spelare" data-plan="${x.id}">${esc(x.barn || '?')}${klar ? ' ✓' : ''}</button>`;
+    const nm = x.barn || `Spelare ${alla.indexOf(x) + 1}`;
+    return x.id === p.id ? `<span class="chip on" aria-current="true">${esc(nm)}${klar ? ' ✓' : ''}</span>`
+      : `<button type="button" class="chip" data-action="pass-byt-spelare" data-plan="${x.id}">${esc(nm)}${klar ? ' ✓' : ''}</button>`;
   }).join('')}</div>`;
 }
 
@@ -229,42 +230,69 @@ function lasForm() {
 
 /* ---------- kör-läget ---------- */
 
-// Ett block i taget med stora knappar. Varje block kan filmas eller spelas in som ljud.
+// Ett block i taget med stora knappar. Fem verktyg i en rad på varje block (Haris 2026-12-16): Filma, Ljud, Tid,
+// Bedöm och Notera. Man behöver inte välja i förväg hur ett moment ska dokumenteras.
 function passKor(p) {
   const i = Math.min(st.kor?.id === p.id ? st.kor.i : 0, p.block.length - 1);
   st.kor = { id: p.id, i };
   const b = p.block[i];
   if (!b) return `<section><p class="muted">Passet har inga block.</p></section>`;
   const [ic, typ] = TYP[b.typ] || ['', ''];
+  // gamla block av typen Tidtagning/Bedömning öppnar sitt stoppur direkt, som förut
+  const aktiv = st.verktyg[b.id] ?? (b.typ === 'tid' ? 'tid' : b.typ === 'bedomning' ? 'bed' : '');
+  const rec = st.rec?.blockId === b.id ? st.rec : null;
+  const media = blockMedia(b);
+  const antal = { film: media.filter(m => m.typ === 'video').length, ljud: media.filter(m => m.typ === 'audio').length, tid: b.tider?.length || 0, bed: b.resultat ? 1 : 0, text: b.kommentar ? 1 : 0 };
+  const vk = (v, ikon, namn, n, atr = '', klass = '') => `<button type="button" class="vk ${klass}" ${atr}><span class="vk-ik">${ikon}</span><span class="vk-namn">${namn}</span>${n ? `<i class="vk-n">${v === 'bed' || v === 'text' ? '✓' : n}</i>` : ''}</button>`;
+  const vv = (v, ikon, namn, n) => vk(v, ikon, namn, n, `data-action="pass-verktyg" data-v="${v}" data-block="${b.id}"`, aktiv === v ? 'on' : '');
+  const verktyg = `<div class="verktyg">
+    ${kanKomprimera()
+      ? vk('film', '🎥', 'Filma', antal.film, `data-action="pass-filma" data-kalla="kamera" data-block="${b.id}"`)
+      : `<label class="vk" for="passfilm"><span class="vk-ik">🎥</span><span class="vk-namn">Filma</span>${antal.film ? `<i class="vk-n">${antal.film}</i>` : ''}</label>`}
+    ${vk('ljud', '🎙', rec ? '<span id="recTid">0:00</span>' : 'Ljud', rec ? 0 : antal.ljud, `data-action="pass-ljud" data-block="${b.id}" ${kanSpelaInLjud() ? '' : 'disabled title="Mikrofonen stöds inte här"'}`, rec ? 'on rec' : '')}
+    ${vv('tid', '⏱', 'Tid', antal.tid)}
+    ${vv('bed', '📊', 'Bedöm', antal.bed)}
+    ${vv('text', '📝', 'Notera', antal.text)}
+  </div>${kanKomprimera() ? '' : `<input type="file" id="passfilm" accept="video/*" capture="environment" hidden data-plan="${p.id}" data-block="${b.id}">`}`;
   let kropp = '';
-  if (b.typ === 'tid') {
+  if (aktiv === 'tid') {
     const bast = b.tider?.length ? Math.min(...b.tider.map(t => t.sek)) : null;
-    kropp = `<div class="panel stopur" data-id="${b.id}" data-lage="en">
-      <div class="small muted">${b.mal ? `Målet är under <b>${b.mal} s</b>.` : 'Tiden låses när du trycker Lås.'}</div>
+    kropp += `<div class="panel stopur" data-id="${b.id}" data-lage="en">
+      <div class="stopur-topp"><b>⏱ Tidtagning</b><label class="small">mål <input type="number" id="stopmal" value="${b.mal || ''}" placeholder="0" min="0" inputmode="numeric"> s</label></div>
       <div class="stopur-klocka" id="stopurKlocka">0.0</div>
       <div class="btn-row two"><button class="btn grad" id="stopurKnapp">Starta</button><button class="btn secondary" id="stopurLas" disabled>Lås tiden</button></div>
-      ${b.tider?.length ? `<p class="small" style="margin:10px 0 0">Låsta: ${b.tider.map(t => `<b>${fmtSek(t.sek)}</b>`).join(', ')}${bast != null && b.mal ? (bast <= b.mal ? ' ⭐' : '') : ''}</p>` : ''}
+      ${b.tider?.length ? `<p class="small" style="margin:10px 0 0">Låsta: ${b.tider.map(t => `<b>${fmtSek(t.sek)}</b>`).join(', ')}${bast != null && b.mal && bast <= b.mal ? ' ⭐' : ''}</p>` : ''}
     </div>`;
-  } else if (b.typ === 'bedomning') {
-    const varv = st.varv[b.id] || [];
-    const medel = varv.length ? varv.reduce((a, x) => a + x, 0) / varv.length : 0;
-    kropp = b.resultat ? `<div class="panel brand">
-      <div class="eyebrow">Låst bedömning</div>
+  } else if (b.tider?.length) {
+    kropp += `<p class="small" style="margin:0 0 8px">⏱ Låsta tider: ${b.tider.map(t => `<b>${fmtSek(t.sek)}</b>`).join(', ')}</p>`;
+  }
+  const bedNamn = b.bedNamn || b.titel;
+  if (b.resultat) {
+    kropp += `<div class="panel brand">
+      <div class="eyebrow">Låst bedömning · ${esc(b.resultat.namn || bedNamn)}</div>
       <div class="bed-resultat"><b>${fmtSek(b.resultat.medel)}</b><span>medel av ${b.resultat.varv.length} försök · bäst ${fmtSek(b.resultat.bast)}</span></div>
       <p class="small muted" style="margin:6px 0 10px">${b.resultat.varv.map(fmtSek).join(' · ')}${b.resultat.jamfor ? ` · ${esc(b.resultat.jamfor)}` : ''}</p>
       <button class="btn secondary block" data-action="pass-bed-igen" data-block="${b.id}">Mät igen</button>
-    </div>` : `<div class="panel stopur" data-id="${b.id}" data-lage="varv">
-      <div class="small muted">Försök ${Math.min(varv.length + 1, b.varv || 3)} av ${b.varv || 3}. Starta när ${esc(p.barn || 'spelaren')} går, stoppa i mål. Varje stopp blir ett försök.</div>
+    </div>`;
+  } else if (aktiv === 'bed' || (st.varv[b.id] || []).length) {
+    const varv = st.varv[b.id] || [];
+    const medel = varv.length ? varv.reduce((a, x) => a + x, 0) / varv.length : 0;
+    // namnen på det som mätts förut på samma spelare, så att samma moment får samma namn
+    const namnen = [...new Set(st.planer.filter(x => x.uid === p.uid).flatMap(x => x.block.filter(y => y.resultat).map(y => y.resultat.namn || y.bedNamn || y.titel)))];
+    kropp += `<div class="panel stopur" data-id="${b.id}" data-lage="varv">
+      <div class="stopur-topp"><label class="small grow">Vad mäts? <input type="text" id="bednamn" list="bednamnlista" value="${esc(bedNamn)}" maxlength="60"><datalist id="bednamnlista">${namnen.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label><label class="small">försök <input type="number" id="bedvarv" value="${b.varv || 3}" min="1" max="10" inputmode="numeric"></label></div>
+      <div class="small muted">Försök ${Math.min(varv.length + 1, b.varv || 3)} av ${b.varv || 3}. Starta när ${esc(p.barn || 'spelaren')} går, stoppa i mål. Varje stopp blir ett försök. Jämförelsen går på namnet ovan.</div>
       <div class="stopur-klocka" id="stopurKlocka">0.0</div>
       <div class="btn-row two"><button class="btn grad" id="stopurKnapp">Starta</button><button class="btn secondary" id="stopurNoll">Nollställ</button></div>
       <div class="varv-lista">${varv.map((v, n) => `<span class="chip">${n + 1}: ${fmtSek(v)}</span>`).join('') || '<span class="small muted">Inga försök än.</span>'}</div>
       ${varv.length ? `<p class="small" style="margin:6px 0 10px">Medel så länge: <b>${fmtSek(medel)}</b> · bäst ${fmtSek(Math.min(...varv))}</p>` : ''}
       <div class="btn-row two"><button class="btn secondary" data-action="pass-varv-bort" data-block="${b.id}" ${varv.length ? '' : 'disabled'}>Ta bort sista</button><button class="btn grad" data-action="pass-bed-las" data-block="${b.id}" ${varv.length ? '' : 'disabled'}>Lås bedömningen</button></div>
     </div>`;
-  } else if (b.typ === 'ovning' || b.typ === 'text') {
+  }
+  if (b.typ === 'ovning' || b.typ === 'text') {
     if (b.ovningId && !bankNu()) hamtaBank().then(ui.kvar());
     const o = b.ovningId && ovning(b.ovningId);
-    kropp = `<div class="panel"><p class="small muted" style="margin:0">${esc(b.desc || 'Kör övningen och bocka av när ni är klara.')}</p>${o?.film ? `<div style="margin-top:10px">${klippHtml(o)}</div>` : ''}</div>`;
+    kropp = `<div class="panel"><p class="small muted" style="margin:0">${esc(b.desc || 'Kör övningen och bocka av när ni är klara.')}</p>${o?.film ? `<div style="margin-top:10px">${klippHtml(o)}</div>` : ''}</div>` + kropp;
   }
   return `
   <a class="back" href="#/admin/pass/${p.id}">‹ ${esc(p.titel)}</a>
@@ -275,13 +303,21 @@ function passKor(p) {
     <div class="progress"><i style="width:${Math.round((i + 1) / p.block.length * 100)}%"></i></div>
     ${spelarVaxlare(p, i)}
   </section>
+  <section>${verktyg}</section>
   ${kropp ? `<section>${kropp}</section>` : ''}
-  <section>${inspelningar(p, b)}</section>
-  <section class="panel"><div class="field" style="margin:0"><label for="pkom">Kommentar till föräldern</label><textarea id="pkom" data-block="${b.id}" placeholder="Vad såg du?">${esc(b.kommentar || '')}</textarea></div></section>
+  <section>${inspelningar(p, b, rec, media)}</section>
+  ${aktiv === 'text' || b.kommentar ? `<section class="panel"><div class="field" style="margin:0"><label for="pkom">Kommentar till föräldern</label><textarea id="pkom" data-block="${b.id}" placeholder="Vad såg du?">${esc(b.kommentar || '')}</textarea></div></section>` : ''}
   <section class="btn-row two">
     <button class="btn secondary" data-action="pass-steg" data-d="-1" ${i === 0 ? 'disabled' : ''}>‹ Förra</button>
     ${i < p.block.length - 1 ? `<button class="btn grad" data-action="pass-steg" data-d="1">${b.klar ? 'Nästa ›' : 'Klar, nästa ›'}</button>` : `<button class="btn grad" data-action="pass-avsluta">Avsluta passet</button>`}
   </section>`;
+}
+
+// Det som redan spelats in på blocket (även den gamla enkla filmen)
+function blockMedia(b) {
+  const media = (b.media || []).slice();
+  if (b.film && !media.some(m => m.id === b.film.filmId)) media.unshift({ id: 'film', typ: 'video', namn: b.film.namn, t: b.film.t, url: b.film.url, gammal: true, filmId: b.film.filmId });
+  return media;
 }
 
 // Ta bort en inspelning direkt efteråt (Haris 2026-12-11). Två tryck, som Ta bort passet. Inte den gamla b.film.
@@ -290,30 +326,18 @@ const bortKnapp = (m, planId, blockId) => m.id === 'film' ? '' : `<button type="
 // Ladda upp en inspelning som ligger kvar i appen (t.ex. filmad innan lagringen var på)
 const uppKnapp = (m, planId, blockId) => !m.url && r2Pa() ? `<button type="button" class="film" data-action="pass-ladda-upp" data-plan="${planId}" data-block="${blockId}" data-mid="${m.id}">Ladda upp</button>` : '';
 
-// Filma eller spela in ljud på vilket block som helst. Listan visar det som redan spelats in på blocket.
-function inspelningar(p, b) {
-  const rec = st.rec?.blockId === b.id ? st.rec : null;
-  const media = (b.media || []).slice();
-  if (b.film && !media.some(m => m.id === b.film.filmId)) media.unshift({ id: 'film', typ: 'video', namn: b.film.namn, t: b.film.t, url: b.film.url, gammal: true, filmId: b.film.filmId });
+// Förloppet och listan över det som spelats in på blocket. Knapparna sitter i verktygsraden högst upp.
+function inspelningar(p, b, rec, media) {
   const forsta = b.typ === 'samtal' || b.typ === 'film';
-  return `<div class="panel ${forsta ? 'brand' : ''} rec-panel">
-    <div class="section-head"><h3>${forsta ? 'Filma nu' : 'Filma eller spela in'}</h3><span class="small muted">${r2Pa() ? 'laddas upp till spelaren' : 'sparas på telefonen'}</span></div>
-    <div class="btn-row two" style="margin:8px 0">
-      ${kanKomprimera()
-        ? `<button class="btn ${forsta && !media.length ? 'grad' : 'secondary'}" data-action="pass-filma" data-kalla="kamera" data-block="${b.id}">🎥 ${media.some(m => m.typ === 'video') ? 'Filma igen' : 'Filma'}</button>`
-        : `<label class="btn ${forsta && !media.length ? 'grad' : 'secondary'}" for="passfilm">🎥 ${media.some(m => m.typ === 'video') ? 'Filma igen' : 'Filma'}</label>
-      <input type="file" id="passfilm" accept="video/*" capture="environment" hidden data-plan="${p.id}" data-block="${b.id}">`}
-      <button class="btn ${rec ? 'rec on' : 'secondary'}" data-action="pass-ljud" data-block="${b.id}" ${kanSpelaInLjud() ? '' : 'disabled title="Mikrofonen stöds inte här"'}>${rec ? `<i class="rec-dot"></i> Stoppa <span id="recTid">0:00</span>` : '🎙 Spela in ljud'}</button>
-    </div>
+  const hint = rec ? 'Spelar in… prata på, tryck Stoppa (mikrofonknappen) när ni är klara.' : forsta && !media.length ? 'Tryck Filma så öppnas kameran direkt. Filmen sparas på spelaren och delas med föräldern.' : '';
+  return `<div class="progress" hidden id="passbar"><i style="width:0%"></i></div>
+    <p class="small muted" id="passhint" style="margin:0 0 6px">${hint}</p>
     ${kanKomprimera() ? `<p class="small" style="margin:0 0 6px"><a href="#" data-action="pass-filma" data-kalla="bibliotek" data-block="${b.id}">Välj en film från telefonen i stället ›</a></p>` : ''}
-    <div class="progress" hidden id="passbar"><i style="width:0%"></i></div>
-    <p class="small muted" id="passhint" style="margin:6px 0 0">${rec ? 'Spelar in… prata på, tryck Stoppa när ni är klara.' : forsta && !media.length ? 'Kameran öppnas direkt. Filmen sparas på spelaren och delas med föräldern.' : ''}</p>
-    ${media.length ? `<ul class="list small" style="margin-top:10px">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>
+    ${media.length ? `<ul class="list small">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>
       ${m.id !== 'film' ? uppKnapp(m, p.id, b.id) : ''}
       ${m.url || m.id !== 'film' ? `<button class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button>` : ''}
       ${bortKnapp(m, p.id, b.id)}
-      ${m.typ === 'video' && m.url && !m.filmId ? `<button class="film" data-action="pass-till-bibliotek" data-block="${b.id}" data-mid="${m.id}">Till Träna själv</button>` : m.filmId ? '<span class="small muted">i biblioteket</span>' : ''}</li>`).join('')}</ul>` : ''}
-  </div>`;
+      ${m.typ === 'video' && m.url && !m.filmId ? `<button class="film" data-action="pass-till-bibliotek" data-block="${b.id}" data-mid="${m.id}">Till Träna själv</button>` : m.filmId ? '<span class="small muted">i biblioteket</span>' : ''}</li>`).join('')}</ul>` : ''}`;
 }
 
 async function sparaPlan(p) {
@@ -325,6 +349,7 @@ async function sparaPlan(p) {
 // Stoppuret: läge "en" låser en tid (tidtagning), läge "varv" samlar försök till en bedömning.
 export function passStopur() {
   clearInterval(tick);
+  if (st.rec) { const t = $('#recTid'); if (t) st.rec.h = setInterval(() => { t.textContent = fmtKlocka(Date.now() - st.rec.start); }, 500); }
   const box = $('.stopur'), klocka = $('#stopurKlocka'), knapp = $('#stopurKnapp');
   if (!box || !knapp) return;
   const varvLage = box.dataset.lage === 'varv';
@@ -346,13 +371,20 @@ export function passStopur() {
   if (las) las.onclick = async () => {
     if (running || acc < 500) return;
     const p = plan(st.kor.id), b = p.block.find(x => x.id === box.dataset.id);
+    taKommentar(b);
     (b.tider = b.tider || []).push({ sek: Math.round(acc / 100) / 10, t: new Date().toISOString() }); b.klar = true;
     const r = await sparaPlan(p); ui.toast(r.ok ? `Tiden ${fmtSek(b.tider.at(-1).sek)} är låst` : `Gick inte: ${r.fel}`); ui.route();
   };
   tick = setInterval(draw, 100);
-  // ljudinspelningens klocka
-  if (st.rec) { const t = $('#recTid'); if (t) st.rec.h = setInterval(() => { t.textContent = fmtKlocka(Date.now() - st.rec.start); }, 500); }
+  // mål, försök och vad som mäts hålls i blocket medan man skriver, så inget försvinner när sidan ritas om
+  const blk = () => plan(st.kor?.id)?.block.find(x => x.id === box.dataset.id);
+  const bind = (id, fn) => { const e = $(id); if (e) e.oninput = () => { const b = blk(); if (b) fn(b, e.value); }; };
+  bind('#stopmal', (b, v) => { b.mal = Math.max(0, Math.round(+v || 0)); });
+  bind('#bedvarv', (b, v) => { b.varv = Math.max(1, Math.min(10, Math.round(+v || 3))); });
+  bind('#bednamn', (b, v) => { b.bedNamn = v; });
 }
+// Det som skrivits i kommentarsrutan följer med innan sidan ritas om
+const taKommentar = b => { const k = $('#pkom'); if (b && k && k.dataset.block === b.id) b.kommentar = k.value; };
 export function passStoppa() { clearInterval(tick); if (st.rec?.h) clearInterval(st.rec.h); }
 
 // Filmen från kameran: sparas lokalt, laddas upp om R2 är på, hamnar på blocket och på spelaren.
@@ -408,6 +440,7 @@ export async function passAction(action, el, e) {
   if (action === 'pass-filma') {
     e?.preventDefault?.();
     const p = plan(st.kor.id), b = p.block.find(x => x.id === el.dataset.block);
+    taKommentar(b);
     const bar = $('#passbar'), hint = $('#passhint');
     const m = await filmaKomprimerat(el.dataset.kalla, { klientId: p.uid, namn: `${b.titel.slice(0, 40)} ${p.datum}.mp4`, titel: `${b.titel} · ${p.barn || ''} ${p.datum}`.trim(), planId: p.id, blockId: b.id },
       ({ steg, andel }) => { if (bar) { bar.hidden = false; bar.firstElementChild.style.width = Math.round(andel * 100) + '%'; } if (hint) hint.textContent = steg === 'laddar' ? `Laddar upp… ${Math.round(andel * 100)} %` : `Gör filmen mindre… ${Math.round(andel * 100)} %`; });
@@ -455,20 +488,31 @@ export async function passAction(action, el, e) {
     const kom = $('#pkom')?.value; if (kom !== undefined) b.kommentar = kom; b.klar = true;
     await sparaPlan(p); ui.klientAndrad?.(); toast('Passet är klart. Dela det med föräldern i formuläret.'); go(`/admin/pass/${p.id}`); return true;
   }
+  if (action === 'pass-verktyg') {
+    const p = plan(st.kor.id), b = p.block.find(x => x.id === el.dataset.block); if (!b) return true;
+    taKommentar(b);
+    const v = el.dataset.v, nu = st.verktyg[b.id] ?? (b.typ === 'tid' ? 'tid' : b.typ === 'bedomning' ? 'bed' : '');
+    st.verktyg[b.id] = nu === v ? '' : v; route();
+    if (st.verktyg[b.id] === 'text') setTimeout(() => $('#pkom')?.focus(), 50);
+    return true;
+  }
   if (action === 'pass-varv-bort') { (st.varv[el.dataset.block] || []).pop(); route(); return true; }
   if (action === 'pass-bed-las') {
     const p = plan(st.kor.id), b = p.block.find(x => x.id === el.dataset.block);
     const varv = st.varv[b.id] || []; if (!varv.length) return true;
     el.disabled = true;
     const film = (b.media || []).find(m => m.typ === 'video');
-    const r = await api.admin.post(`/admin/klient/${p.uid}/bedomning`, { namn: b.titel, varv, datum: p.datum, kommentar: $('#pkom')?.value || '', planId: p.id, blockId: b.id, mediaId: film?.id || '' });
+    taKommentar(b);
+    const namn = ($('#bednamn')?.value || b.bedNamn || b.titel || '').trim() || b.titel;
+    b.bedNamn = namn;
+    const r = await api.admin.post(`/admin/klient/${p.uid}/bedomning`, { namn, varv, datum: p.datum, kommentar: b.kommentar || '', planId: p.id, blockId: b.id, mediaId: film?.id || '' });
     if (!r.ok) { el.disabled = false; toast(`Gick inte: ${r.fel}${r.fel?.includes('finns inte') ? ' (passet måste höra till en klient i registret)' : ''}`); return true; }
     const bd = r.bedomning;
-    const jamfor = r.tidigare ? `förra gången ${fmtSek(r.tidigare.medel)} (${fmtIso(r.tidigare.datum)}), ${bd.medel < r.tidigare.medel ? `${fmtSek(r.tidigare.medel - bd.medel)} bättre 🎉` : bd.medel > r.tidigare.medel ? `${fmtSek(bd.medel - r.tidigare.medel)} långsammare` : 'samma tid'}` : 'första mätningen';
-    b.resultat = { varv: bd.varv, medel: bd.medel, bast: bd.bast, bedId: bd.id, t: bd.t, jamfor }; b.klar = true;
+    const jamfor = r.tidigare ? `${bd.namn}: förra gången ${fmtSek(r.tidigare.medel)} (${fmtIso(r.tidigare.datum)}), ${bd.medel < r.tidigare.medel ? `${fmtSek(r.tidigare.medel - bd.medel)} bättre 🎉` : bd.medel > r.tidigare.medel ? `${fmtSek(bd.medel - r.tidigare.medel)} långsammare` : 'samma tid'}` : 'första mätningen';
+    b.resultat = { varv: bd.varv, medel: bd.medel, bast: bd.bast, bedId: bd.id, t: bd.t, namn: bd.namn, jamfor }; b.klar = true;
     delete st.varv[b.id];
     await sparaPlan(p); ui.klientAndrad?.();
-    toast(`${bd.namn}: ${fmtSek(bd.medel)} sparat på ${p.barn || 'spelaren'} · ${jamfor}`); route(); return true;
+    toast('Bedömning sparad', true); route(); return true;
   }
   if (action === 'pass-bed-igen') {
     const p = plan(st.kor.id), b = p.block.find(x => x.id === el.dataset.block);
@@ -477,6 +521,7 @@ export async function passAction(action, el, e) {
   }
   if (action === 'pass-ljud') {
     const p = plan(st.kor.id), b = p.block.find(x => x.id === el.dataset.block);
+    taKommentar(b);
     if (st.rec) {
       const rec = st.rec; st.rec = null; clearInterval(rec.h); el.disabled = true;
       const blob = await rec.stop();

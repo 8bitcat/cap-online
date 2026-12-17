@@ -837,13 +837,15 @@ function renBlock(b) {
     kommentar: ren(b.kommentar, 600), klar: !!b.klar,
     ovningId: ren(b.ovningId, 40), // övningen i övningsbanken blocket kom från (filmklippet i kör-läget)
   };
-  if (typ === 'bedomning') {
-    ut.varv = Math.max(1, Math.min(10, Math.round(+b.varv || 3)));
-    ut.resultat = b.resultat && typeof b.resultat === 'object' ? {
-      varv: (Array.isArray(b.resultat.varv) ? b.resultat.varv : []).slice(0, 20).map(x => Math.round((+x || 0) * 10) / 10),
-      medel: Math.round((+b.resultat.medel || 0) * 10) / 10, bast: Math.round((+b.resultat.bast || 0) * 10) / 10, bedId: ren(b.resultat.bedId, 40), t: ren(b.resultat.t, 30),
-    } : null;
-  }
+  // tid och bedömning kan tas på vilket block som helst (Haris 2026-12-16), så de sparas för alla typer.
+  // bedNamn = vad som mäts: jämförelsen och statistiken går på det namnet, inte på blockets rubrik.
+  ut.varv = Math.max(1, Math.min(10, Math.round(+b.varv || 3)));
+  ut.bedNamn = ren(b.bedNamn, 60);
+  ut.resultat = b.resultat && typeof b.resultat === 'object' ? {
+    varv: (Array.isArray(b.resultat.varv) ? b.resultat.varv : []).slice(0, 20).map(x => Math.round((+x || 0) * 10) / 10),
+    medel: Math.round((+b.resultat.medel || 0) * 10) / 10, bast: Math.round((+b.resultat.bast || 0) * 10) / 10, bedId: ren(b.resultat.bedId, 40), t: ren(b.resultat.t, 30),
+    namn: ren(b.resultat.namn, 60), jamfor: ren(b.resultat.jamfor, 160),
+  } : null;
   return ut;
 }
 // Inspelningar försvinner aldrig när passet sparas (Haris 2026-12-09: passet sparades från ett gammalt formulär och

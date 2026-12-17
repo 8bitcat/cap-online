@@ -570,7 +570,8 @@ export function medHarisPage(id) {
   const barnet = (mina.familj || []).find(x => x.klient.id === p.uid);
   const bedB = (barnet ? barnet.bedomningar : mina.bedomningar) || [], medB = (barnet ? barnet.media : mina.media) || [];
   // tiden ovanpå filmen: bedömningens medel, eller den bästa låsta tiden
-  const etikett = b => b.resultat ? `${b.titel} · ${fmtSek(b.resultat.medel)}` : b.tider?.length ? `${b.titel} · ${fmtSek(Math.min(...b.tider.map(t => t.sek)))}` : '';
+  const bedNamn = b => b.resultat?.namn || b.bedNamn || b.titel;
+  const etikett = b => b.resultat ? `${bedNamn(b)} · ${fmtSek(b.resultat.medel)}` : b.tider?.length ? `${b.titel} · ${fmtSek(Math.min(...b.tider.map(t => t.sek)))}` : '';
   const kansla = (p.media || []).filter(m => m.url);
   return `
   <a class="back" href="#/boka">‹ Träna med Haris</a>
@@ -587,7 +588,7 @@ export function medHarisPage(id) {
     ${b.resultat ? `<div class="small">Resultat: medel <b>${fmtSek(b.resultat.medel)}</b> av ${b.resultat.varv.length} försök (${b.resultat.varv.map(fmtSek).join(', ')})${b.resultat.jamfor ? ` · ${esc(b.resultat.jamfor)}` : ''}</div>` : ''}
     ${b.film ? (b.film.url ? `<div class="player portrait" data-sid="plan:${p.id}:${b.id}" data-local="${esc(b.film.url)}" data-drive="" data-poster="${esc(b.film.poster || '')}" style="max-height:50vh;margin:8px 0"></div>` : `<div class="small">🎥 Film inspelad${b.film.t ? ` ${esc(b.film.t.slice(0, 10))}` : ''} (kommer när Haris laddat upp den)</div>`) : ''}
     ${(b.media || []).map(m => m.url ? (m.typ === 'audio' ? `<div class="small" style="margin-top:6px">🎙 ${esc(m.namn || 'Ljud')}</div><audio controls preload="none" src="${esc(m.url)}" style="width:100%"></audio>` : `<div style="margin:8px 0">${filmMedTid({ url: m.url, poster: m.poster, etikett: etikett(b) })}</div>`) : `<div class="small muted">${m.typ === 'audio' ? '🎙 Ljud' : '🎥 Film'} inspelad ${esc((m.t || '').slice(0, 10))} (kommer när Haris laddat upp den)</div>`).join('')}
-    ${b.typ === 'bedomning' && b.resultat ? serieJamfor(bedB, medB, b.titel, 'Jämför med första gången') : ''}
+    ${b.resultat ? serieJamfor(bedB, medB, bedNamn(b), 'Jämför med första gången') : ''}
     ${b.kommentar ? `<div class="note small">${esc(b.kommentar)}</div>` : ''}
     ${svarTrad(p, b.id)}
   </div><span class="min">${b.minuter ? b.minuter + ' min' : ''}</span></div>`).join('')}</div></section>

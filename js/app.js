@@ -111,9 +111,10 @@ function fmtDate(iso) {
   const d = new Date(iso + 'T00:00:00');
   return d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' });
 }
-function toast(msg) {
+function toast(msg, liten) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('liten', !!liten);
   t.classList.add('show');
   clearTimeout(toast._h);
   toast._h = setTimeout(() => t.classList.remove('show'), 2600);
