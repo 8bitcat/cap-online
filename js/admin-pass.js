@@ -141,6 +141,8 @@ const planTidHtml = (summa, langd) => {
   const kvar = langd - summa;
   return `<span>Planerat <b>${summa} min</b></span><span>${kvar >= 0 ? `Kvar <b>${kvar} min</b>` : `<b class="over">Över med ${-kvar} min</b>`}</span><span class="muted">av ${langd} min</span>`;
 };
+const IK = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IK_FLUPP = IK('<path d="M12 19V5M6 11l6-6 6 6"/>'), IK_FLNER = IK('<path d="M12 5v14M6 13l6 6 6-6"/>'), IK_NER = IK('<path d="M6 9l6 6 6-6"/>'), IK_BORT = IK('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/>');
 const harData = b => !!(b.tider?.length || b.resultat || b.media?.length || b.film || b.kommentar || b.klar);
 const erTom = b => !String(b.titel || '').trim() && !harData(b);
 const kommentarer = (p, b) => !p.id ? [] : (plan(p.id)?.svar || p.svar || []).filter(x => (x.blockId || '') === (b.id || ''));
@@ -157,9 +159,9 @@ function blockRad(p, b, i) {
         <span class="bh-text"><b class="bh-titel ${b.titel ? '' : 'muted'}">${esc(b.titel || 'Individuellt moment')}</b><span class="small muted bh-kat">${esc(kat)}</span></span>
         <span class="bh-min small muted">${+b.minuter ? `${+b.minuter} min` : '– min'}</span>
         ${kom.length ? `<span class="bh-kom ${nyast?.av === 'foralder' ? 'ny' : ''}" title="Kommentarer på momentet">💬${kom.length}</span>` : ''}
+        <span class="bh-pil" aria-hidden="true">${IK_NER}</span>
       </button>
-      <div class="bh-knappar"><button type="button" class="film" data-action="pass-upp" data-i="${i}" aria-label="Flytta upp">↑</button><button type="button" class="film" data-action="pass-ner" data-i="${i}" aria-label="Flytta ner">↓</button></div>
-      ${erTom(b) ? `<button type="button" class="film bh-bort" data-action="pass-bort" data-i="${i}" aria-label="Ta bort blocket">✕</button>` : ''}
+      <div class="bh-knappar"><button type="button" class="ikonknapp" data-action="pass-upp" data-i="${i}" aria-label="Flytta upp">${IK_FLUPP}</button><button type="button" class="ikonknapp" data-action="pass-ner" data-i="${i}" aria-label="Flytta ner">${IK_FLNER}</button>${erTom(b) ? `<button type="button" class="ikonknapp" data-action="pass-bort" data-i="${i}" aria-label="Ta bort blocket">${IK_BORT}</button>` : ''}</div>
     </div>
     <div class="blockkropp" ${open ? '' : 'hidden'}>
       <div class="field"><label>Momentets namn</label><input type="text" data-b="titel" value="${esc(b.titel || '')}" placeholder="Individuellt moment" maxlength="80"></div>
@@ -168,7 +170,7 @@ function blockRad(p, b, i) {
       <div class="field"><label>Beskrivning (frivilligt)</label><textarea data-b="desc" rows="2">${esc(b.desc || '')}</textarea></div>
       ${info ? `<div class="small muted">${info}</div>` : ''}
       ${kom.length ? trad(p, b.id) : ''}
-      ${erTom(b) ? '' : `<button type="button" class="film" style="justify-self:start" data-action="pass-bort" data-i="${i}">Ta bort blocket</button>`}
+      ${erTom(b) ? '' : `<button type="button" class="ikonknapp text" style="justify-self:start" data-action="pass-bort" data-i="${i}">${IK_BORT}<span>Ta bort blocket</span></button>`}
     </div>
   </div>`;
 }
@@ -199,7 +201,7 @@ function passForm(p) {
       </div>
       <div class="list" id="blocklista">${p.block.map((b, i) => blockRad(p, b, i)).join('')}</div>
       <div class="chips" style="margin-top:10px"><button type="button" class="chip brand" data-action="pass-nytt-block">+ Nytt block</button><button type="button" class="chip" data-action="pass-bank">+ 📚 Ur övningsbanken</button></div>
-      <div class="field" style="margin-top:14px"><label for="pant">Anteckning till föräldern</label><textarea id="pant" name="anteckning" placeholder="Det här såg jag i dag, det här tränar ni på hemma…">${esc(p.anteckning || '')}</textarea></div>
+      <details class="panel pant-ruta" style="margin-top:14px"><summary><b>Anteckning till föräldern</b>${p.anteckning ? ' <span class="small muted">· ifylld</span>' : ''}<span class="bh-pil" aria-hidden="true">${IK_NER}</span></summary><div class="field" style="margin:10px 0 0"><textarea id="pant" name="anteckning" aria-label="Anteckning till föräldern" placeholder="Det här såg jag i dag, det här tränar ni på hemma…">${esc(p.anteckning || '')}</textarea></div></details>
       ${p.id ? `<details class="panel" style="margin-top:10px" ${kommentarer(p, { id: '' }).length ? 'open' : ''}><summary><b>Kommentarer om passet${kommentarer(p, { id: '' }).length ? ` (${kommentarer(p, { id: '' }).length})` : ''}</b></summary>${trad(p, '')}</details>${kanslaPanel(p)}` : ''}
       <label class="toggle"><input type="checkbox" name="delad" ${p.delad ? 'checked' : ''}><span><b>Delat med föräldern</b><small>Passet med tider, bedömningar, filmer, ljud och anteckning syns i förälderns app under Träna med Haris och Utveckling.</small></span></label>
       <details class="mall-val" style="margin-top:10px"><summary class="small muted">Standardmall för nya pass</summary>

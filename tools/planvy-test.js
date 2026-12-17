@@ -24,6 +24,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   for (const k of (await adm('GET', '/admin/klienter')).klienter.filter(x => x.telefon === TELN)) await adm('DELETE', `/admin/klient/${k.id}`);
   await adm('PUT', '/admin/config/passmall', { block: [] });
   const vide = (await adm('POST', '/admin/klient', { foralder: 'Sara', telefon: TEL, barn: 'Vide', efternamn: 'Exempel', fodd: 2016, position: 'anf' })).klient.id;
+  const bild = async (fil, full = true) => { await a.waitForTimeout(400); await a.addStyleTag({ content: '.top{position:static!important}.tabs{position:static!important}.toast{display:none!important}' }).catch(() => {}); await a.screenshot({ path: path.join(UT, fil), fullPage: full }); };
   const rutor = async () => a.$$eval('#blocklista .blockrad', rs => rs.map(r => ({ titel: r.querySelector('.bh-titel').textContent, kat: r.querySelector('.bh-kat').textContent, min: r.querySelector('.bh-min').textContent, oppen: !r.querySelector('.blockkropp').hidden })));
   const go = async h => { await a.goto(base + 'index.html#' + h); await a.waitForSelector('#passform', { timeout: 10000 }); await a.waitForTimeout(300); };
 
@@ -38,7 +39,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   koll('planerad 34 min, kvar 26 av 60', /Planerat 34 min/.test(tid0) && /Kvar 26 min/.test(tid0) && /av 60 min/.test(tid0), tid0);
   koll('instruktionstexten är borta', !/Ordna med pilarna/.test(await a.textContent('main')));
   koll('rullgardinen med blocktyper är borta', (await a.$$('#blocklista select')).length === 0);
-  await a.screenshot({ path: path.join(UT, 'plan-1-ny-hopfallt.png'), fullPage: true });
+  await bild('plan-1-ny-hopfallt.png');
 
   // 2. Öppna ett block: fyra fält, bara ett öppet åt gången
   await a.click('[data-action=pass-oppna][data-i="1"]');
@@ -47,7 +48,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   const falt = await a.$$eval('.blockrad:nth-child(2) .blockkropp :is(input:not([type=checkbox]),textarea,select)', e => e.filter(x => x.offsetParent).map(x => x.dataset.b));
   koll('öppet block visar namn, tid och beskrivning + kategorier', falt.join(',') === 'titel,minuter,desc', falt.join(','));
   koll('kategorierna går att välja', (await a.$$('.blockrad:nth-child(2) input[data-kat]')).length === 7);
-  await a.screenshot({ path: path.join(UT, 'plan-2-ny-oppet.png'), fullPage: true });
+  await bild('plan-2-ny-oppet.png');
   await a.click('[data-action=pass-oppna][data-i="3"]');
   r = await rutor();
   koll('byter man block stängs det förra', r.filter(x => x.oppen).length === 1 && r[3].oppen);
@@ -67,16 +68,24 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   r = await rutor(); koll('nytt block läggs till och öppnas', r.length === 8 && r[7].oppen && r[7].titel === 'Individuellt moment');
   await a.click('.blockrad:nth-child(8) [data-action=pass-upp]'); await a.waitForTimeout(200);
   r = await rutor(); koll('pil upp flyttar blocket', r[6].titel === 'Individuellt moment' && r[7].titel === 'Avslutande samtal' && r[6].oppen);
-  await a.click('.blockrad:nth-child(7) .bh-bort'); await a.waitForTimeout(200);
+  await a.click('.blockrad:nth-child(7) .bl-rad [data-action=pass-bort]'); await a.waitForTimeout(200);
   r = await rutor(); koll('tomt block tas bort direkt', r.length === 7 && r[6].titel === 'Avslutande samtal');
   await a.click('.blockrad:nth-child(7) [data-action=pass-ner]'); await a.waitForTimeout(100);
-  await a.screenshot({ path: path.join(UT, 'plan-3-flytt.png'), fullPage: true });
+  await bild('plan-3-flytt.png');
+
+  koll('ikonknappar i turkos, inga grå fyrkanter', await a.$$eval('.bh-knappar .ikonknapp svg', e => e.length >= 14) && (await a.$$('.bh-knappar .film')).length === 0);
+  if (!(await a.$('.blockrad.open'))) await a.click('[data-action=pass-oppna][data-i="0"]');
+  koll('pil visar ihopfälld/öppen', await a.$eval('.blockrad.open .bh-pil', e => getComputedStyle(e).transform !== 'none') && await a.$eval('.blockrad:not(.open) .bh-pil', e => getComputedStyle(e).transform === 'none'));
+  koll('anteckning till föräldern är ihopfälld', await a.$eval('.pant-ruta', e => !e.open));
+  await a.click('.pant-ruta summary'); await a.fill('#pant', 'Test anteckning');
+  await bild('plan-3b-anteckning-oppen.png');
+  await a.click('.pant-ruta summary');
 
   // 4. Spara: allt landar i passet, längd 60
   await a.click('#passform button[type=submit]'); await a.waitForURL(/#\/admin\/pass\/[a-z0-9]+$/, { timeout: 10000 }).catch(() => {});
   const nyId = (a.url().match(/pass\/([a-z0-9]+)$/) || [])[1];
   let pl = (await adm('GET', `/admin/plan/${nyId}`)).plan;
-  koll('sparat pass: 7 block, längd 60, ändringarna med', pl.block.length === 7 && pl.langd === 60 && pl.block[3].titel === 'Passningar i par' && pl.block[3].minuter === 15 && pl.block[3].kategorier.includes('Teknik'), `${pl.block.length} ${pl.langd} ${pl.block[3]?.titel}`);
+  koll('sparat pass: 7 block, längd 60, ändringarna med', pl.block.length === 7 && pl.langd === 60 && pl.block[3].titel === 'Passningar i par' && pl.block[3].minuter === 15 && pl.block[3].kategorier.includes('Teknik') && pl.anteckning === 'Test anteckning', `${pl.block.length} ${pl.langd} ${pl.block[3]?.titel}`);
 
   // 5. Standardmall: spara och återställ
   await a.click('summary:has-text("Standardmall")'); await a.click('[data-action=pass-spara-mall]'); await a.waitForTimeout(500);
@@ -103,7 +112,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   koll('kommentarsikon på blocket med kommentar', (await a.textContent('.blockrad:nth-child(1) .bh-kom')).includes('1') && !(await a.$('.blockrad:nth-child(2) .bh-kom')));
   await a.click('[data-action=pass-oppna][data-i="0"]');
   koll('kommentaren kan läsas och besvaras i öppet block', !!(await a.$('.blockrad:nth-child(1) .svar-lista')) && !!(await a.$('.blockrad:nth-child(1) .svar-form')));
-  await a.screenshot({ path: path.join(UT, 'plan-4-gammalt-pass.png'), fullPage: true });
+  await bild('plan-4-gammalt-pass.png');
   await a.click('.blockrad:nth-child(1) .svar-form button'); // tomt svar ska inte göra något dåligt
   await a.fill('.blockrad:nth-child(1) [data-b=titel]', 'Konbana 5 koner');
   await a.click('#passform button[type=submit]'); await a.waitForTimeout(1200);
@@ -141,12 +150,12 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.waitForSelector(`[data-action=idag-planera][data-uid="${vide}"]`, { timeout: 10000 });
   await a.click(`[data-action=idag-planera][data-uid="${vide}"]`); await a.waitForSelector('#passform');
   koll('pass från bokning på 90 min får längden 90', (await a.inputValue('#plangd')) === '90' && /av 90 min/.test(await a.textContent('#plantid')));
-  await a.screenshot({ path: path.join(UT, 'plan-6-bokning.png'), fullPage: true });
+  await bild('plan-6-bokning.png');
 
   // 9. Kör-läget och föräldravyn är oförändrade (öppnas utan fel)
   await a.goto(base + 'index.html#/admin/pass/' + gid + '/kor'); await a.waitForTimeout(600);
   koll('Kör-läget öppnas med verktygen', !!(await a.$('.verktyg')));
-  await a.screenshot({ path: path.join(UT, 'plan-7-kor.png'), fullPage: true });
+  await bild('plan-7-kor.png');
   koll('inga sidfel', errs.length === 0, errs.join(' | '));
   console.log(fel ? `\n${fel} FEL` : '\nALLT OK');
   await b.close(); process.exit(fel ? 1 : 0);
