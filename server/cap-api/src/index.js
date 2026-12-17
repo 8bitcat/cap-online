@@ -909,6 +909,20 @@ async function planerMedMedia(env, planer) {
   const uids = [...new Set(planer.map(x => x.uid).filter(Boolean))];
   const med = Object.fromEntries(await Promise.all(uids.map(async u => [u, (await env.DB.get(`med:${u}`, 'json')) || []])));
   for (const pl of planer) fyllPlanMedia(pl, med[pl.uid]);
+  await fyllResultat(env, planer);
+  return planer;
+}
+// Reservlösning (Haris 2026-12-18): saknar ett moment sitt resultat men klientens bedömning pekar på just det passet
+// och momentet (planId + blockId, aldrig namn), fylls resultatet i därifrån. Bedömningen ändras aldrig, och en
+// bedömning som Haris tagit bort finns inte längre och kan därför inte komma tillbaka.
+async function fyllResultat(env, planer) {
+  const uids = [...new Set(planer.map(x => x.uid).filter(Boolean))];
+  const bed = Object.fromEntries(await Promise.all(uids.map(async u => [u, (await env.DB.get(`bed:${u}`, 'json')) || []])));
+  for (const pl of planer) for (const b of pl.block || []) {
+    if (b.resultat || !b.id) continue;
+    const x = (bed[pl.uid] || []).filter(y => y.planId === pl.id && y.blockId === b.id).sort((a, c) => String(a.t).localeCompare(String(c.t))).at(-1);
+    if (x) b.resultat = { varv: x.varv, medel: x.medel, bast: x.bast, bedId: x.id, t: x.t, namn: x.namn, jamfor: '' };
+  }
   return planer;
 }
 function renPlan(d, gammal = {}) {
@@ -2566,6 +2580,7 @@ export default {
         if (req.method === 'DELETE') { await env.DB.delete(`plan:${mpl[1]}`); return svar({ ok: true }); }
         const d = await json(); if (!d) return fel('trasig JSON');
         const plan = renPlan(d, (await planerMedMedia(env, [gammal]))[0]);
+        await fyllResultat(env, [plan]); // ett sparat pass tappar aldrig ett resultat som har en bedömning
         await env.DB.put(`plan:${plan.id}`, JSON.stringify(plan));
         if (plan.delad && !gammal.delad) { const kl = await hamtaKlient(env, plan.uid); if (kl) { tillKlient(kl, 'utveckling', 'Passet från Haris', `Haris har delat passet "${plan.titel}" med tider, filmer och kommentarer.`, `/med-haris/${plan.id}`); await sparaKlient(env, kl); } }
         return svar({ ok: true, plan });
