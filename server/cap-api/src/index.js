@@ -833,7 +833,7 @@ function renBlock(b) {
     kategorier: BLOCK_KATEGORIER.filter(k => Array.isArray(b.kategorier) && b.kategorier.includes(k)),
     tider: (Array.isArray(b.tider) ? b.tider : []).slice(0, 20).map(t => ({ sek: Math.max(0, Math.round((+t.sek || 0) * 10) / 10), t: ren(t.t, 30) })),
     film: b.film && typeof b.film === 'object' ? { namn: ren(b.film.namn, 60), url: ren(b.film.url, 400), poster: ren(b.film.poster, 400), t: ren(b.film.t, 30), filmId: ren(b.film.filmId, 40) } : null,
-    media: (Array.isArray(b.media) ? b.media : []).slice(0, 80).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), poster: ren(m.poster, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
+    media: (Array.isArray(b.media) ? b.media : []).slice(0, 80).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : m.typ === 'image' ? 'image' : 'video', url: ren(m.url, 400), poster: ren(m.poster, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
     kommentar: ren(b.kommentar, 600), klar: !!b.klar,
     ovningId: ren(b.ovningId, 40), // övningen i övningsbanken blocket kom från (filmklippet i kör-läget)
   };
@@ -897,6 +897,8 @@ async function taBortInspelning(env, plan, mid) {
   const iPlan = taUrPlan(plan, mid);
   const med = plan.uid ? (await env.DB.get(`med:${plan.uid}`, 'json')) || [] : [];
   const m = med.find(x => x.id === mid);
+  // en bild ligger bara i passet (inte i filmlistan): filen tas bort via adressen
+  if (iPlan?.typ === 'image' && iPlan.url) await taBortFil(env, decodeURIComponent(String(iPlan.url).split('/media/')[1] || ''));
   if (m) {
     await taBortFil(env, m.key);
     await env.DB.put(`med:${plan.uid}`, JSON.stringify(med.filter(x => x.id !== mid)));
@@ -920,7 +922,7 @@ function renPlan(d, gammal = {}) {
     // samma pass för flera spelare: kopiorna delar grupp, så Kör-läget kan växla spelare (Haris 2026-12-13)
     grupp: ren(d.grupp, 16) || gammal.grupp || '',
     // ljud eller film för hela passet, t.ex. Haris röst om känslan från passet (Carl 2026-11-24)
-    media: (Array.isArray(d.media) ? d.media : []).slice(0, 20).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : 'video', url: ren(m.url, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
+    media: (Array.isArray(d.media) ? d.media : []).slice(0, 20).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : m.typ === 'image' ? 'image' : 'video', url: ren(m.url, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
     // kommentarerna (Haris och föräldern) ändras bara genom /svar, aldrig genom att passet sparas
     svar: gammal.svar || [],
   }, gammal);
@@ -969,9 +971,9 @@ async function media(req, env, key) {
   if (!obj) return new Response('finns inte', { status: 404, headers: CORS });
   return new Response(obj.body, { headers: { ...CORS, 'content-type': obj.httpMetadata?.contentType || 'application/octet-stream', 'content-length': String(obj.size), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable' } });
 }
-const MIME = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.webm': 'video/webm', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const MIME = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.webm': 'video/webm', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 function filEnd(filnamn, typ) {
-  const m = /\.(mp4|mov|m4v|webm|m4a|aac|ogg|mp3|wav)$/i.exec(ren(filnamn, 120));
+  const m = /\.(mp4|mov|m4v|webm|m4a|aac|ogg|mp3|wav|jpg|jpeg|png|webp)$/i.exec(ren(filnamn, 120));
   if (m) return '.' + m[1].toLowerCase();
   const t = String(typ || '').toLowerCase();
   if (t.startsWith('audio/mp4') || t.includes('aac')) return '.m4a';
