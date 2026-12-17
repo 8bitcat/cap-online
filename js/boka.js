@@ -590,6 +590,7 @@ export function medHarisPage(id) {
   <section><div class="list">${p.block.map((b, i) => `<div class="step"><span class="num">${i + 1}</span><div style="min-width:0">
     <b>${{ samtal: '💬 ', film: '🎥 ', tid: '⏱ ', ovning: '⚽ ', text: '📘 ', bedomning: '📊 ' }[b.typ] || ''}${esc(b.titel)}</b>
     ${b.desc ? `<div class="small muted">${esc(b.desc)}</div>` : ''}
+    ${(b.resultat?.varv?.length || b.tider?.length) ? `<div class="panel brand" style="margin:8px 0"><div class="small muted">⭐ Bästa tid</div><div style="font-size:1.6em;font-weight:700">${fmtSek(b.resultat?.varv?.length ? Math.min(...b.resultat.varv) : Math.min(...b.tider.map(t => t.sek)))}</div><a class="btn secondary" style="margin-top:8px" href="#/utveckling/${p.uid}">📈 Följ utvecklingen ›</a></div>` : ''}
     ${b.tider?.length ? `<div class="small">Tider: ${b.tider.map(t => `<b>${fmtSek(t.sek)}</b>`).join(', ')}${b.mal ? ` · mål ${b.mal} s` : ''}</div>` : ''}
     ${b.resultat ? `<div class="small">Resultat: medel <b>${fmtSek(b.resultat.medel)}</b> av ${b.resultat.varv.length} försök (${b.resultat.varv.map(fmtSek).join(', ')})${b.resultat.jamfor ? ` · ${esc(b.resultat.jamfor)}` : ''}</div>` : ''}
     ${b.film ? (b.film.url ? `<div class="player portrait" data-sid="plan:${p.id}:${b.id}" data-local="${esc(b.film.url)}" data-drive="" data-poster="${esc(b.film.poster || '')}" style="max-height:50vh;margin:8px 0"></div>` : `<div class="small">🎥 Film inspelad${b.film.t ? ` ${esc(b.film.t.slice(0, 10))}` : ''} (kommer när Haris laddat upp den)</div>`) : ''}

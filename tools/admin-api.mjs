@@ -40,5 +40,6 @@ const r = await fetch(BAS + vag, {
 });
 const text = await r.text();
 console.log(`${M} ${vag} → ${r.status}`);
+if (process.env.CAP_UT_FIL) { fs.writeFileSync(process.env.CAP_UT_FIL, text); console.log(`Hela svaret sparat (${text.length} tecken).`); process.exit(r.ok ? 0 : 1); }
 console.log(text.length > 20000 ? `${text.slice(0, 20000)}\n… (avkortat, ${text.length} tecken)` : text);
 process.exit(r.ok ? 0 : 1);
