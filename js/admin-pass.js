@@ -2,6 +2,7 @@
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
 import { api, laddaUppFil } from './api.js';
+import { bekrafta } from './dialog.js';
 import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js';
 import { sattMal, ovning, bankNu, hamtaBank, klippHtml } from './ovningsbank.js';
 
@@ -17,11 +18,28 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
   const l = cb.closest('label'); if (!l) return;
   l.classList.toggle('on', cb.checked); const bock = l.querySelector('.kat-bock'); if (bock) bock.textContent = cb.checked ? '✓ ' : '';
 });
+// Planerad tid och ihopfällda blockets rad följer det som skrivs, utan att formuläret ritas om
+function passUppdateraRad(row) {
+  if (!row) return;
+  const t = row.querySelector('[data-b=titel]')?.value.trim(), m = +row.querySelector('[data-b=minuter]')?.value || 0;
+  const bt = row.querySelector('.bh-titel'); if (bt) { bt.textContent = t || 'Individuellt moment'; bt.classList.toggle('muted', !t); }
+  const bm = row.querySelector('.bh-min'); if (bm) bm.textContent = m ? `${m} min` : '– min';
+  const bk = row.querySelector('.bh-kat'); if (bk) bk.textContent = [...row.querySelectorAll('input[data-kat]:checked')].map(c => c.dataset.kat).join(' · ');
+}
+function passUppdateraTid() {
+  const f = document.querySelector('#passform'), el = document.querySelector('#plantid'); if (!f || !el) return;
+  const summa = [...f.querySelectorAll('#blocklista [data-b=minuter]')].reduce((n, i) => n + (+i.value || 0), 0);
+  el.innerHTML = planTidHtml(summa, +f.elements.langd?.value || 60);
+}
+if (typeof document !== 'undefined') ['input', 'change'].forEach(h => document.addEventListener(h, e => {
+  if (!e.target.closest?.('#passform')) return;
+  passUppdateraRad(e.target.closest('.blockrad')); passUppdateraTid();
+}));
 export const TYP = { samtal: ['💬', 'Samtal på film'], bedomning: ['📊', 'Bedömning med tid'], film: ['🎥', 'Filma momentet'], tid: ['⏱', 'Tidtagning'], ovning: ['⚽', 'Övning'], text: ['📘', 'Anteckning'] };
 const fmtSek = s => `${Number(s).toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 const fmtKlocka = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
-let st = { planer: [], anvandare: [], klienter: [], laddat: false, redigerar: null, kor: null, varv: {}, verktyg: {}, rec: null };
+let st = { mall: null, oppetI: -1, planer: [], anvandare: [], klienter: [], laddat: false, redigerar: null, kor: null, varv: {}, verktyg: {}, rec: null };
 let ui = null;
 let tick = null;
 export function passInit(deps) { ui = deps; }
@@ -32,12 +50,25 @@ export async function passLadda(tvinga = false) {
   const r = await api.admin.get('/admin/planer');
   if (r.ok) { st.planer = r.planer; st.anvandare = r.anvandare || []; st.klienter = r.klienter || []; st.laddat = true; }
   const f = await api.admin.get('/admin/filmer'); if (f.ok) sattR2(!!f.r2);
+  const m = await api.admin.get('/admin/config/passmall'); if (m.ok) st.mall = m.mall;
 }
 export function passGlom() { st.laddat = false; }
 const plan = id => st.planer.find(p => p.id === id);
 const klient = uid => st.klienter.find(k => k.id === uid);
 
-function mall(barn) {
+// Standardmallen för nya pass (Haris 2026-12-17). Den sparade mallen (Spara som standardmall) går före den inbyggda.
+const STANDARD_MALL = [
+  { typ: 'samtal', titel: 'Inledande samtal', desc: '', minuter: 2, kategorier: ['Samtal'] },
+  { typ: 'ovning', titel: 'Ball Mastery', desc: '', minuter: 10, kategorier: ['Uppvärmning', 'Bollkontroll'] },
+  { typ: 'ovning', titel: 'Koordinationsstege', desc: '', minuter: 10, kategorier: ['Koordination'] },
+  { typ: 'ovning', titel: '', desc: '', minuter: 10, kategorier: [] },
+  { typ: 'ovning', titel: '', desc: '', minuter: 0, kategorier: [] },
+  { typ: 'ovning', titel: '', desc: '', minuter: 0, kategorier: [] },
+  { typ: 'samtal', titel: 'Avslutande samtal', desc: '', minuter: 2, kategorier: ['Samtal', 'Avslut'] },
+];
+const mall = () => JSON.parse(JSON.stringify(st.mall?.block?.length ? st.mall.block : STANDARD_MALL)).map(b => ({ ...b, id: nyttBlockId() }));
+// Övningsbankens pass (oförändrat): samtal före och efter runt de valda övningarna
+function bankMall(barn) {
   const b = barn || 'barnet';
   return [
     { typ: 'samtal', titel: 'Samtal före', desc: `Filma när du pratar med ${b}: hur känns det, vad ska vi jobba på i dag?`, minuter: 3 },
@@ -52,13 +83,13 @@ function mall(barn) {
 // Från övningsbanken: ett nytt pass med de valda övningarna mellan samtalen före och efter, eller fler block i
 // passet som redigeras. Passet sparas först när Haris trycker Spara.
 export function passMedOvningar({ uid, barn, block }) {
-  const m = mall(barn);
+  const m = bankMall(barn);
   st.redigerar = { titel: 'Pass med Haris', datum: new Date().toISOString().slice(0, 10), uid, barn, block: [m[0], ...block, m.at(-1)], delad: false, anteckning: '' };
 }
 export function passLaggTill(block) { if (st.redigerar) st.redigerar.block.push(...block); }
 // Från Idag: ett pass som hör till en bokning (Carl 2026-11-24)
 const MANK = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-const bokPass = ({ uid, barn, datum, bokning }) => ({ titel: `Pass ${+datum.slice(8, 10)} ${MANK[+datum.slice(5, 7) - 1]}`, datum, uid, barn, bokning, block: mall(barn).map(b => ({ ...b, id: Math.random().toString(36).slice(2, 8) })), delad: false, anteckning: '' });
+const bokPass = ({ uid, barn, datum, bokning, langd }) => ({ titel: `Pass ${+datum.slice(8, 10)} ${MANK[+datum.slice(5, 7) - 1]}`, datum, uid, barn, bokning, langd: +langd || 60, block: mall(), delad: false, anteckning: '' });
 export function passFranBokning(b) { st.redigerar = bokPass(b); }
 export async function passSkapaFranBokning(b) {
   const r = await sparaPlan(bokPass(b));
@@ -70,7 +101,7 @@ export function passView(id, lage) {
   if (!st.laddat) { passLadda().then(ui.kvar()); return `<section class="panel"><p class="muted" style="margin:0">Hämtar pass…</p></section>`; }
   if (id === 'ny') {
     const k = lage ? klient(lage) : null;
-    const forslag = { titel: 'Pass med Haris', datum: new Date().toISOString().slice(0, 10), uid: k?.id || '', barn: k?.barn || '', block: mall(k?.barn), delad: false, anteckning: '' };
+    const forslag = { titel: 'Pass med Haris', datum: new Date().toISOString().slice(0, 10), uid: k?.id || '', barn: k?.barn || '', block: mall(), langd: 60, delad: false, anteckning: '' };
     return passForm(st.redigerar && !st.redigerar.id && (!lage || st.redigerar.uid === lage) ? st.redigerar : forslag);
   }
   if (id) {
@@ -105,50 +136,75 @@ function farskt(id) {
 }
 const spelareNamn = uid => { const k = klient(uid); if (k) return k.barn; const u = st.anvandare.find(x => x.uid === uid); return u ? (u.barn || u.namn || u.email) : ''; };
 
+// Planerad och återstående tid högst upp (Haris 2026-12-17)
+const planTidHtml = (summa, langd) => {
+  const kvar = langd - summa;
+  return `<span>Planerat <b>${summa} min</b></span><span>${kvar >= 0 ? `Kvar <b>${kvar} min</b>` : `<b class="over">Över med ${-kvar} min</b>`}</span><span class="muted">av ${langd} min</span>`;
+};
+const harData = b => !!(b.tider?.length || b.resultat || b.media?.length || b.film || b.kommentar || b.klar);
+const erTom = b => !String(b.titel || '').trim() && !harData(b);
+const kommentarer = (p, b) => !p.id ? [] : (plan(p.id)?.svar || p.svar || []).filter(x => (x.blockId || '') === (b.id || ''));
+// Ett block: ihopfällt visas nummer, namn, kategorier, minuter och en kommentarsikon. Öppet visas fyra fält.
+// Gamla blocktyper, färdighetstaggen, mål och försök ligger kvar osynliga i det sparade blocket.
+function blockRad(p, b, i) {
+  const open = st.oppetI === i, kom = kommentarer(p, b), nyast = kom.at(-1);
+  const kat = (b.kategorier || []).join(' · ');
+  const info = [b.tider?.length ? `⏱ ${b.tider.length} tider` : '', b.resultat ? '📊 bedömning' : '', (b.media?.length || b.film) ? `🎥 ${(b.media?.length || 0) + (b.film ? 1 : 0)} inspelningar` : ''].filter(Boolean).join(' · ');
+  return `<div class="bl blockrad ${open ? 'open' : ''}" data-i="${i}">
+    <div class="bl-rad">
+      <button type="button" class="blockhuvud" data-action="pass-oppna" data-i="${i}" aria-expanded="${open}">
+        <span class="num">${i + 1}</span>
+        <span class="bh-text"><b class="bh-titel ${b.titel ? '' : 'muted'}">${esc(b.titel || 'Individuellt moment')}</b><span class="small muted bh-kat">${esc(kat)}</span></span>
+        <span class="bh-min small muted">${+b.minuter ? `${+b.minuter} min` : '– min'}</span>
+        ${kom.length ? `<span class="bh-kom ${nyast?.av === 'foralder' ? 'ny' : ''}" title="Kommentarer på momentet">💬${kom.length}</span>` : ''}
+      </button>
+      <div class="bh-knappar"><button type="button" class="film" data-action="pass-upp" data-i="${i}" aria-label="Flytta upp">↑</button><button type="button" class="film" data-action="pass-ner" data-i="${i}" aria-label="Flytta ner">↓</button></div>
+      ${erTom(b) ? `<button type="button" class="film bh-bort" data-action="pass-bort" data-i="${i}" aria-label="Ta bort blocket">✕</button>` : ''}
+    </div>
+    <div class="blockkropp" ${open ? '' : 'hidden'}>
+      <div class="field"><label>Momentets namn</label><input type="text" data-b="titel" value="${esc(b.titel || '')}" placeholder="Individuellt moment" maxlength="80"></div>
+      ${kategoriVal(b)}
+      <div class="field"><label>Tid, minuter</label><input type="number" data-b="minuter" value="${+b.minuter || ''}" placeholder="0" min="0" max="120" inputmode="numeric" style="max-width:120px"></div>
+      <div class="field"><label>Beskrivning (frivilligt)</label><textarea data-b="desc" rows="2">${esc(b.desc || '')}</textarea></div>
+      ${info ? `<div class="small muted">${info}</div>` : ''}
+      ${kom.length ? trad(p, b.id) : ''}
+      ${erTom(b) ? '' : `<button type="button" class="film" style="justify-self:start" data-action="pass-bort" data-i="${i}">Ta bort blocket</button>`}
+    </div>
+  </div>`;
+}
+
 function passForm(p) {
   st.redigerar = p;
+  const langd = +p.langd || 60;
   const tillbaka = p.uid && klient(p.uid) ? `/admin/klient/${p.uid}` : '/admin/pass';
   return `
   <section>
     <a class="back" href="#${tillbaka}">‹ ${p.uid && klient(p.uid) ? esc(klient(p.uid).barn) : 'Alla pass'}</a>
     <h1>${p.id ? 'Redigera pass' : 'Nytt pass'}</h1>
     <form data-form="pass-spara" id="passform">
-      <div class="field"><label for="puid">Spelare</label>
+      <div class="panel passtopp">
+        <div class="field"><label for="puid">Spelare</label>
         <select id="puid" name="uid">
           ${st.klienter.length ? st.klienter.map(k => `<option value="${k.id}" ${p.uid === k.id ? 'selected' : ''}>${esc(k.barn || '?')} · ${esc(k.foralder || '')} (nivå ${k.niva})</option>`).join('') : ''}
           ${st.anvandare.length ? `<optgroup label="Gamla konton">${st.anvandare.map(u => `<option value="${u.uid}" ${p.uid === u.uid ? 'selected' : ''}>${esc(u.barn || '?')} · ${esc(u.email)}</option>`).join('')}</optgroup>` : ''}
           ${!st.klienter.length && !st.anvandare.length ? '<option value="">Inga klienter än, lägg in en under Klienter först</option>' : ''}
         </select></div>
-      ${flerSpelare(p)}
-      <div class="field"><label for="ptitel">Titel</label><input type="text" id="ptitel" name="titel" value="${esc(p.titel)}"></div>
-      <div class="field"><label for="pdatum">Datum</label><input type="date" id="pdatum" name="datum" value="${esc(p.datum)}"></div>
-      <h3>Block</h3>
-      <p class="small muted">Ordna med pilarna. Filmer, ljud, tider och bedömningar fylls i under passet, i Kör-läget. Bedömningen tas med stoppur i flera försök och medeltiden sparas på spelaren.</p>
-      <div class="list" id="blocklista">${p.block.map((b, i) => `<div class="step blockrad" data-i="${i}">
-        <span class="num">${i + 1}</span>
-        <div style="display:grid;gap:6px">
-          <select data-b="typ">${Object.entries(TYP).map(([k, [ic, n]]) => `<option value="${k}" ${b.typ === k ? 'selected' : ''}>${ic} ${n}</option>`).join('')}</select>
-          <input type="text" data-b="titel" value="${esc(b.titel)}" placeholder="${b.typ === 'bedomning' ? 'Vad mäts? T.ex. Konbana' : 'Rubrik'}">
-          <input type="text" data-b="desc" value="${esc(b.desc || '')}" placeholder="Instruktion">
-          ${kategoriVal(b)}
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <input type="number" data-b="minuter" value="${b.minuter || 0}" min="0" style="width:70px"> min
-            <input type="text" data-b="fardighet" value="${esc(b.fardighet || '')}" placeholder="Färdighet (tagg)" style="flex:1;min-width:120px">
-            ${b.typ === 'tid' ? `<label class="small">mål <input type="number" data-b="mal" value="${b.mal || 0}" min="0" style="width:70px"> s</label>` : `<input type="hidden" data-b="mal" value="${b.mal || 0}">`}
-            ${b.typ === 'bedomning' ? `<label class="small">försök <input type="number" data-b="varv" value="${b.varv || 3}" min="1" max="10" style="width:64px"></label>` : `<input type="hidden" data-b="varv" value="${b.varv || 3}">`}
-          </div>
-          ${b.tider?.length ? `<div class="small">⏱ ${b.tider.map(t => fmtSek(t.sek)).join(', ')}</div>` : ''}
-          ${b.resultat ? `<div class="small">📊 medel <b>${fmtSek(b.resultat.medel)}</b> (${b.resultat.varv.map(fmtSek).join(', ')})</div>` : ''}
-          ${b.media?.length ? `<div class="small">${b.media.map(m => `${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}`).join(' · ')}</div>` : b.film ? `<div class="small">🎥 ${esc(b.film.namn || 'film')}</div>` : ''}
-          ${b.ovningId ? `<div class="small muted">📚 Ur övningsbanken${ovning(b.ovningId)?.film ? ', filmklippet visas när ni kör passet' : ''}</div>` : ''}
-          ${p.id && b.id ? trad(p, b.id) : ''}
+        ${flerSpelare(p)}
+        <div class="passtopp-rad">
+          <div class="field grow"><label for="ptitel">Titel</label><input type="text" id="ptitel" name="titel" value="${esc(p.titel)}"></div>
+          <div class="field"><label for="pdatum">Datum</label><input type="date" id="pdatum" name="datum" value="${esc(p.datum)}"></div>
+          <div class="field" style="width:92px"><label for="plangd">Längd, min</label><input type="number" id="plangd" name="langd" value="${langd}" min="10" max="480" inputmode="numeric"></div>
         </div>
-        <div style="display:grid;gap:4px"><button type="button" class="film" data-action="pass-upp" data-i="${i}">↑</button><button type="button" class="film" data-action="pass-ner" data-i="${i}">↓</button><button type="button" class="film" data-action="pass-bort" data-i="${i}">✕</button></div>
-      </div>`).join('')}</div>
-      <div class="chips" style="margin-top:10px"><button type="button" class="chip brand" data-action="pass-bank">+ 📚 Ur övningsbanken</button>${Object.entries(TYP).map(([k, [ic, n]]) => `<button type="button" class="chip" data-action="pass-nytt-block" data-typ="${k}">+ ${ic} ${n}</button>`).join('')}</div>
+        <div class="plantid" id="plantid">${planTidHtml(p.block.reduce((n, b) => n + (+b.minuter || 0), 0), langd)}</div>
+      </div>
+      <div class="list" id="blocklista">${p.block.map((b, i) => blockRad(p, b, i)).join('')}</div>
+      <div class="chips" style="margin-top:10px"><button type="button" class="chip brand" data-action="pass-nytt-block">+ Nytt block</button><button type="button" class="chip" data-action="pass-bank">+ 📚 Ur övningsbanken</button></div>
       <div class="field" style="margin-top:14px"><label for="pant">Anteckning till föräldern</label><textarea id="pant" name="anteckning" placeholder="Det här såg jag i dag, det här tränar ni på hemma…">${esc(p.anteckning || '')}</textarea></div>
-      ${p.id ? `<div class="panel" style="margin-top:10px"><h3 style="margin:0">Om passet</h3>${trad(p, '')}</div>${kanslaPanel(p)}` : ''}
+      ${p.id ? `<details class="panel" style="margin-top:10px" ${kommentarer(p, { id: '' }).length ? 'open' : ''}><summary><b>Kommentarer om passet${kommentarer(p, { id: '' }).length ? ` (${kommentarer(p, { id: '' }).length})` : ''}</b></summary>${trad(p, '')}</details>${kanslaPanel(p)}` : ''}
       <label class="toggle"><input type="checkbox" name="delad" ${p.delad ? 'checked' : ''}><span><b>Delat med föräldern</b><small>Passet med tider, bedömningar, filmer, ljud och anteckning syns i förälderns app under Träna med Haris och Utveckling.</small></span></label>
+      <details class="mall-val" style="margin-top:10px"><summary class="small muted">Standardmall för nya pass</summary>
+        <p class="small muted" style="margin:6px 0">Nya pass börjar med de block som står här nu: namn, kategorier, tid och beskrivning. Resultat, filmer och kommentarer följer inte med.</p>
+        <div class="chips"><button type="button" class="chip brand" data-action="pass-spara-mall">💾 Spara blocken som standardmall</button><button type="button" class="chip" data-action="pass-aterstall-mall">Återställ ursprungsmallen</button></div></details>
       <div class="btn-row two" style="margin-top:12px">
         <button class="btn grad" type="submit">Spara</button>
         ${p.id ? `<a class="btn secondary" href="#/admin/pass/${p.id}/kor">▶ Kör passet</a>` : ''}
@@ -220,12 +276,17 @@ function lasForm() {
   const block = $$('#blocklista .blockrad').map(row => {
     const i = +row.dataset.i, g = p.block[i] || {};
     const v = k => row.querySelector(`[data-b=${k}]`)?.value;
-    return { ...g, typ: v('typ'), titel: v('titel'), desc: v('desc'), minuter: +v('minuter') || 0, fardighet: v('fardighet'), mal: +v('mal') || 0, varv: +v('varv') || 3,
+    // Bara de fyra synliga fälten läses. Typ, färdighetstagg, mål, försök, resultat och inspelningar ligger kvar som de var.
+    const titel = v('titel') ?? g.titel ?? '';
+    const ut = { ...g, titel, desc: v('desc') ?? g.desc ?? '', minuter: +v('minuter') || 0,
       kategorier: KATEGORIER.filter(k => row.querySelector(`input[data-kat="${k}"]`)?.checked) };
+    // En bedömning följer sitt eget namn ("Vad mäts?"), inte blockets rubrik: byts rubriken låses det gamla namnet
+    if (g.titel && titel !== g.titel && !g.bedNamn && (g.resultat || g.typ === 'bedomning')) ut.bedNamn = g.resultat?.namn || g.titel;
+    return ut;
   });
   const uid = fd.get('uid') || p.uid;
   const fler = fd.getAll('fler').filter(x => x && x !== uid);
-  return { ...p, uid, fler, barn: klient(uid)?.barn || spelareNamn(uid) || p.barn, titel: fd.get('titel'), datum: fd.get('datum'), anteckning: fd.get('anteckning'), delad: fd.get('delad') === 'on', block };
+  return { ...p, uid, fler, barn: klient(uid)?.barn || spelareNamn(uid) || p.barn, titel: fd.get('titel'), datum: fd.get('datum'), langd: +fd.get('langd') || 60, anteckning: fd.get('anteckning'), delad: fd.get('delad') === 'on', block };
 }
 
 /* ---------- kör-läget ---------- */
@@ -485,14 +546,44 @@ export async function passAction(action, el, e) {
     toast(!r.ok ? `Gick inte: ${r.fel}` : m.url ? `Filmen är uppladdad${krymp}` : `Filmen är sparad i appen${krymp}${m.fel ? `, uppladdningen väntar: ${m.fel}` : ''}`);
     route(); return true;
   }
-  if (action === 'pass-nytt-block') { const p = lasForm(); const t = el.dataset.typ; p.block.push({ typ: t, titel: t === 'bedomning' ? 'Konbana' : TYP[t][1], desc: '', minuter: 5, mal: t === 'tid' ? 25 : 0, varv: 3 }); st.redigerar = p; route(); return true; }
+  if (action === 'pass-nytt-block') {
+    const p = lasForm(); p.block.push({ typ: 'ovning', titel: '', desc: '', minuter: 0, kategorier: [] });
+    st.oppetI = p.block.length - 1; st.redigerar = p; route();
+    setTimeout(() => document.querySelector('.blockrad.open')?.scrollIntoView({ block: 'center' }), 60); return true;
+  }
+  if (action === 'pass-oppna') {
+    const i = +el.dataset.i, stang = st.oppetI === i;
+    $$('#blocklista .blockrad').forEach((r, k) => { const o = !stang && k === i; r.classList.toggle('open', o); r.querySelector('.blockkropp').hidden = !o; r.querySelector('.blockhuvud').setAttribute('aria-expanded', String(o)); });
+    st.oppetI = stang ? -1 : i;
+    if (!stang) $$('#blocklista .blockrad')[i]?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  if (action === 'pass-spara-mall') {
+    const p = lasForm();
+    const block = p.block.map(({ typ, titel, desc, minuter, kategorier }) => ({ typ, titel, desc, minuter, kategorier }));
+    const r = await api.admin.put('/admin/config/passmall', { block });
+    if (r.ok) st.mall = r.mall; toast(r.ok ? 'Standardmallen är sparad. Nya pass börjar med de här blocken.' : `Gick inte: ${r.fel}`); return true;
+  }
+  if (action === 'pass-aterstall-mall') {
+    if (!await bekrafta({ titel: 'Återställa mallen?', text: 'Nya pass börjar då med den ursprungliga mallen igen. Redan sparade pass ändras inte.', ok: 'Återställ' })) return true;
+    const r = await api.admin.put('/admin/config/passmall', { block: [] });
+    if (r.ok) st.mall = null; toast(r.ok ? 'Ursprungsmallen gäller igen för nya pass' : `Gick inte: ${r.fel}`); return true;
+  }
   if (action === 'pass-bank') {
     const p = lasForm(); st.redigerar = p;
     sattMal({ passId: p.id || null, uid: p.uid, titel: p.titel, barn: klient(p.uid)?.barn || p.barn });
     go('/admin/ovningar'); return true;
   }
-  if (action === 'pass-bort') { const p = lasForm(); p.block.splice(+el.dataset.i, 1); st.redigerar = p; route(); return true; }
-  if (action === 'pass-upp' || action === 'pass-ner') { const p = lasForm(); const i = +el.dataset.i, j = action === 'pass-upp' ? i - 1 : i + 1; if (p.block[j]) [p.block[i], p.block[j]] = [p.block[j], p.block[i]]; st.redigerar = p; route(); return true; }
+  if (action === 'pass-bort') {
+    const p = lasForm(), i = +el.dataset.i, bl = p.block[i];
+    if (harData(bl) && !await bekrafta({ titel: 'Ta bort blocket?', text: `"${bl.titel || 'Individuellt moment'}" har tider, bedömningar eller inspelningar. Tas blocket bort försvinner de från passet.`, ok: 'Ta bort', fara: true })) return true;
+    p.block.splice(i, 1); st.oppetI = st.oppetI === i ? -1 : st.oppetI > i ? st.oppetI - 1 : st.oppetI; st.redigerar = p; route(); return true;
+  }
+  if (action === 'pass-upp' || action === 'pass-ner') {
+    const p = lasForm(); const i = +el.dataset.i, j = action === 'pass-upp' ? i - 1 : i + 1;
+    if (p.block[j]) { [p.block[i], p.block[j]] = [p.block[j], p.block[i]]; st.oppetI = st.oppetI === i ? j : st.oppetI === j ? i : st.oppetI; }
+    st.redigerar = p; route(); return true;
+  }
   if (action === 'pass-radera') {
     e.preventDefault();
     if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Tryck igen för att ta bort'; setTimeout(() => { delete el.dataset.armed; el.textContent = 'Ta bort passet'; }, 4000); return true; }
@@ -618,6 +709,13 @@ export async function passSubmit(kind, f, fd) {
   if (kind !== 'pass-spara') return false;
   const p = lasForm();
   if (!p.uid) { ui.toast('Välj en spelare. Lägg in klienten under Klienter först om den saknas.'); return true; }
+  if (p.delad) {
+    const tomma = p.block.filter(erTom).length;
+    if (tomma) {
+      if (!await bekrafta({ titel: 'Tomma block i ett delat pass', text: `${tomma === 1 ? 'Ett block saknar' : `${tomma} block saknar`} namn och ${tomma === 1 ? 'syns' : 'syns'} som tomt för föräldern. Ta bort ${tomma === 1 ? 'det' : 'dem'} och spara?`, ok: 'Ta bort och spara', avbryt: 'Gå tillbaka' })) return true;
+      p.block = p.block.filter(b => !erTom(b)); st.oppetI = -1;
+    }
+  }
   const { fler = [], ...plan1 } = p;
   if (fler.length && !plan1.grupp) plan1.grupp = 'g' + nyttBlockId();
   const r = await sparaPlan(plan1);

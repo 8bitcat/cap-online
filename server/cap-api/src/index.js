@@ -919,6 +919,8 @@ function renPlan(d, gammal = {}) {
     bokning: d.bokning && typeof d.bokning === 'object' ? { v: ren(d.bokning.v, 10), slot: ren(d.bokning.slot, 12) } : (gammal.bokning || null),
     block: (Array.isArray(d.block) ? d.block : []).slice(0, 40).map(renBlock),
     delad: !!d.delad, anteckning: ren(d.anteckning, 1000),
+    // passets längd i minuter (Haris 2026-12-17): bokningens längd eller 60. 0 = inte satt.
+    langd: Math.max(0, Math.min(480, Math.round(+d.langd || 0))) || gammal.langd || 0,
     // samma pass för flera spelare: kopiorna delar grupp, så Kör-läget kan växla spelare (Haris 2026-12-13)
     grupp: ren(d.grupp, 16) || gammal.grupp || '',
     // ljud eller film för hela passet, t.ex. Haris röst om känslan från passet (Carl 2026-11-24)
@@ -2341,6 +2343,18 @@ export default {
       }
 
       // Swish-nummer och pris per pass
+      // Standardmallen för nya pass (Haris 2026-12-17): blocken ett nytt pass börjar med. Tom lista = ursprungliga mallen i appen.
+      if (p === '/admin/config/passmall' && req.method === 'GET') return svar({ ok: true, mall: (await env.DB.get('config:passmall', 'json')) || null });
+      if (p === '/admin/config/passmall' && req.method === 'PUT') {
+        const d = await json(); if (!d) return fel('trasig JSON');
+        const block = (Array.isArray(d.block) ? d.block : []).slice(0, 20).map(b => ({
+          typ: ['ovning', 'film', 'tid', 'samtal', 'text', 'bedomning'].includes(b.typ) ? b.typ : 'ovning', titel: ren(b.titel, 80), desc: ren(b.desc, 400),
+          minuter: Math.max(0, Math.min(120, Math.round(+b.minuter || 0))), kategorier: BLOCK_KATEGORIER.filter(k => Array.isArray(b.kategorier) && b.kategorier.includes(k)) }));
+        if (!block.length) { await env.DB.delete('config:passmall'); return svar({ ok: true, mall: null }); }
+        const mall = { block, uppdaterad: nu() };
+        await env.DB.put('config:passmall', JSON.stringify(mall));
+        return svar({ ok: true, mall });
+      }
       if (p === '/admin/config/betalning' && req.method === 'GET') return svar({ ok: true, config: await hamtaBetalning(env) });
       if (p === '/admin/config/betalning' && req.method === 'PUT') {
         const d = await json(); if (!d) return fel('trasig JSON');

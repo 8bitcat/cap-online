@@ -1036,3 +1036,30 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .spelar-vaxlare { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .spelar-vaxlare .chip { min-height: 44px; padding: 0 16px; font-size: 1rem; cursor: pointer; }
 .spelar-vaxlare .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; }
+
+/* Planeringsvyn (Haris 2026-12-17): kompakt topp och ihopfällda block */
+.passtopp { padding: 12px 14px; margin-bottom: 12px; }
+.passtopp .field { margin: 0 0 10px; }
+.passtopp-rad { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.passtopp-rad .field.grow { flex: 1; min-width: 140px; }
+.plantid { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+.plantid b { color: var(--brand); }
+.plantid b.over { color: var(--warn); }
+.bl { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.bl.open { border-color: var(--brand-deep); }
+.bl-rad { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; }
+.blockhuvud { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--text); text-align: left; padding: 8px 6px; min-height: 48px; font: inherit; cursor: pointer; }
+.bl .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); font-weight: 800; font-size: 13px; color: var(--brand); }
+.bh-text { flex: 1; min-width: 0; display: grid; }
+.bh-titel, .bh-kat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bh-titel.muted { font-weight: 500; font-style: italic; }
+.bh-min { flex: none; white-space: nowrap; }
+.bh-kom { flex: none; font-size: 13px; color: var(--muted); }
+.bh-kom.ny { color: var(--brand); font-weight: 700; }
+.bh-knappar { flex: none; display: grid; gap: 3px; }
+.bh-knappar .film { margin: 0; min-width: 32px; padding: 2px 8px; line-height: 1.1; }
+.bh-bort { margin: 0; min-width: 34px; }
+.blockkropp { padding: 4px 12px 12px; display: grid; gap: 4px; }
+.blockkropp[hidden] { display: none; }
+.blockkropp .field { margin: 0 0 8px; }
+.mall-val summary { cursor: pointer; }

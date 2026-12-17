@@ -41,7 +41,7 @@ export function idagView() {
         ${b.plan ? `<div class="small muted">${esc(b.plan.titel)} · ${b.plan.klara} av ${b.plan.block} klara${b.plan.filmer ? ` · ${b.plan.filmer} inspelningar` : ''}${b.plan.delad ? ' · <span style="color:var(--brand)">delat</span>' : ''}</div>` : ''}</span>
       ${!b.finns ? '<span class="small muted">finns inte i klientregistret</span>'
         : b.plan ? `<a class="btn secondary" href="#/admin/pass/${b.plan.id}">Passet</a><a class="btn grad" href="#/admin/pass/${b.plan.id}/kor">▶ Kör</a>`
-        : `<button class="btn secondary" data-action="idag-planera" data-uid="${b.id}" data-barn="${esc(b.fornamn)}" data-v="${p.v}" data-slot="${p.slot}" data-datum="${p.datum}">⚽ Planera</button><button class="btn grad" data-action="idag-kor" data-uid="${b.id}" data-barn="${esc(b.fornamn)}" data-v="${p.v}" data-slot="${p.slot}" data-datum="${p.datum}">▶ Kör direkt</button>`}
+        : `<button class="btn secondary" data-action="idag-planera" data-uid="${b.id}" data-barn="${esc(b.fornamn)}" data-v="${p.v}" data-slot="${p.slot}" data-datum="${p.datum}" data-langd="${langdMin(p)}">⚽ Planera</button><button class="btn grad" data-action="idag-kor" data-uid="${b.id}" data-barn="${esc(b.fornamn)}" data-v="${p.v}" data-slot="${p.slot}" data-datum="${p.datum}" data-langd="${langdMin(p)}">▶ Kör direkt</button>`}
     </div>`).join('')}
   </div>`;
   return `
@@ -53,10 +53,13 @@ export function idagView() {
   </section>`;
 }
 
+// bokningens längd i minuter (start–slut), annars 60
+const langdMin = p => { const [a, b] = [p.start, p.slut].map(t => String(t || '').split(':').map(Number)); const m = (b?.[0] * 60 + b?.[1]) - (a?.[0] * 60 + a?.[1]); return m > 0 && m <= 480 ? m : 60; };
+
 export async function idagAction(action, el) {
   const d = el.dataset, bokning = { v: d.v, slot: d.slot };
   if (action === 'idag-planera') {
-    passFranBokning({ uid: d.uid, barn: d.barn, datum: d.datum, bokning });
+    passFranBokning({ uid: d.uid, barn: d.barn, datum: d.datum, bokning, langd: d.langd });
     ui.go(`/admin/pass/ny/${d.uid}`); return true;
   }
   if (action === 'idag-inteav') {
@@ -67,7 +70,7 @@ export async function idagAction(action, el) {
   }
   if (action === 'idag-kor') {
     el.disabled = true;
-    const r = await passSkapaFranBokning({ uid: d.uid, barn: d.barn, datum: d.datum, bokning });
+    const r = await passSkapaFranBokning({ uid: d.uid, barn: d.barn, datum: d.datum, bokning, langd: d.langd });
     if (!r.ok) { el.disabled = false; ui.toast(`Gick inte: ${r.fel}`); return true; }
     idagGlom(); ui.go(`/admin/pass/${r.plan.id}/kor`); return true;
   }
