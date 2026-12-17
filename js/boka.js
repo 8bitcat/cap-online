@@ -558,7 +558,7 @@ function minaSaldoPage() {
 }
 
 export function medHarisPage(id) {
-  const p = mina.planer.find(x => x.id === id);
+  let p = mina.planer.find(x => x.id === id);
   if (!p) {
     if (medHarisPage._forsokt === id) return `<a class="back" href="#/boka">‹ Tillbaka</a><section class="empty"><p class="muted">Passet hittades inte. Haris kanske inte delat det än.</p></section>`;
     medHarisPage._forsokt = id;
@@ -573,6 +573,12 @@ export function medHarisPage(id) {
   const bedNamn = b => b.resultat?.namn || b.bedNamn || b.titel;
   const etikett = b => b.resultat ? `${bedNamn(b)} · ${fmtSek(b.resultat.medel)}` : b.tider?.length ? `${b.titel} · ${fmtSek(Math.min(...b.tider.map(t => t.sek)))}` : '';
   const kansla = (p.media || []).filter(m => m.url);
+  // bedömningen finns sparad på barnet även om passets moment inte fått med den: då visas den ändå
+  p = { ...p, block: p.block.map(b => {
+    if (b.resultat) return b;
+    const bd = bedB.find(x => x.planId === p.id && x.blockId === b.id);
+    return bd ? { ...b, resultat: { varv: bd.varv, medel: bd.medel, bast: bd.bast, namn: bd.namn, t: bd.t } } : b;
+  }) };
   return `
   <a class="back" href="#/boka">‹ Träna med Haris</a>
   <section>
