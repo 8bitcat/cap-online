@@ -40,7 +40,10 @@ def main():
         sh("git", "-c", "user.name=Carl Palsson", "-c", "user.email=palsson.carl@gmail.com", "add", "-A", cwd=out)
         sh("git", "-c", "user.name=Carl Palsson", "-c", "user.email=palsson.carl@gmail.com",
            "commit", "-q", "-m", f"pages: v{version} ({commit})", cwd=out)
-        sh("git", "push", "-f", origin, "gh-pages:gh-pages", cwd=out)
+        # pushar som 8bitcat, precis som resten av repot (carlpalsson saknar rättighet)
+        sh("git", "-c", "credential.https://github.com.helper=",
+           "-c", 'credential.https://github.com.helper=!f() { test "$1" = get && echo username=8bitcat && echo "password=$(gh auth token --user 8bitcat)"; }; f',
+           "push", "-f", origin, "gh-pages:gh-pages", cwd=out)
     print(f"pushat gh-pages: v{version} ({commit}) -> {origin}")
 
 
