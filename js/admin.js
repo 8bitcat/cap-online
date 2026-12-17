@@ -1,5 +1,6 @@
 // Adminsidan för Haris (Carl 2026-10-21/23): klientregister, tider, pass, filmer med taggar, stigen, nyhet som push.
 import { store } from './store.js';
+import { VERSION } from './version.js';
 import { api, API, laddaUppFilm, laddaUppPoster, hamtaFilmer } from './api.js';
 import { tiderInit, tiderView, tiderAction, tiderSubmit, tiderGlom, tiderUppdatera } from './admin-tider.js';
 import { swishLank, visaSwish, kr } from './swish.js';
@@ -101,7 +102,7 @@ export function adminPage(flik = 'klienter', id, lage) {
     : merFlik();
   const topp = id ? '' : `
   <section>
-    <div class="section-head"><div><div class="eyebrow">Admin</div><h1 style="margin:0">${rubrik}</h1></div><a class="small" href="#/">Till appen ›</a></div>
+    <div class="section-head"><div><div class="eyebrow">Admin · v${VERSION}</div><h1 style="margin:0">${rubrik}</h1></div><a class="small" href="#/">Till appen ›</a></div>
     <div class="chips" style="margin-top:10px">${FLIKAR.map(([k, t]) => `<a class="chip ${flik === k || (flik === 'pass' && k === 'klienter') ? 'brand on' : ''}" href="#/admin/${k}">${t}</a>`).join('')}</div>
   </section>`;
   return topp + inre;
