@@ -628,7 +628,7 @@ input[type=time] { width: auto; min-height: 38px; padding: 6px 8px; }
 .stopur-klocka { font-size: 64px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .02em; margin: 10px 0; }
 .options.drom label span small { font-weight: 400; }
 /* Kör-läget: fem verktyg i en rad (Haris 2026-12-16) */
-.verktyg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.verktyg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .vk { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px 2px; border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.18)); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .vk-ik { font-size: 24px; line-height: 1; }
 .vk-namn { font-size: 12px; font-weight: 600; }

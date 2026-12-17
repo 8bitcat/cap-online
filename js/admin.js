@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { api, API, laddaUppFilm, laddaUppPoster, hamtaFilmer } from './api.js';
 import { tiderInit, tiderView, tiderAction, tiderSubmit, tiderGlom, tiderUppdatera } from './admin-tider.js';
 import { swishLank, visaSwish, kr } from './swish.js';
-import { passInit, passView, passAction, passSubmit, passStopur, passStoppa, passFilVald, passGlom } from './admin-pass.js';
+import { passInit, passView, passAction, passSubmit, passStopur, passStoppa, passFilVald, passBildVald, passGlom } from './admin-pass.js';
 import { stigAdminInit, stigAdminView, stigAdminAction } from './admin-stig.js';
 import { klienterInit, klienterView, klienterAction, klienterSubmit, klienterAfterRender, klienterLadda, klientGlom, klienterUppdatera } from './admin-klienter.js';
 import { ovningarInit, ovningarView, ovningarAction, ovningarAfterRender } from './admin-ovningar.js';
@@ -54,6 +54,7 @@ export const adminLaddat = () => state.laddat;
 // Kopplar in filval, sök och stoppur efter att adminvyn ritats; stoppar klockor när man lämnar
 export function adminAfterRender(view) {
   const fil = view.querySelector('#fil'); if (fil) fil.addEventListener('change', () => adminFilVald(fil));
+  const pb = view.querySelector('#passbild'); if (pb) pb.addEventListener('change', () => passBildVald(pb));
   const pf = view.querySelector('#passfilm'); if (pf) pf.addEventListener('change', () => passFilVald(pf));
   if (view.querySelector('.stopur #stopurKnapp') || view.querySelector('#recTid')) passStopur();
   klienterAfterRender(view);

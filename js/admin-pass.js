@@ -1,7 +1,7 @@
 // Admin → Pass: Haris pass för en klient. Block med övningar, samtal, filmning, tidtagning och bedömningar
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
-import { api } from './api.js';
+import { api, laddaUppFil } from './api.js';
 import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js';
 import { sattMal, ovning, bankNu, hamtaBank, klippHtml } from './ovningsbank.js';
 
@@ -242,18 +242,19 @@ function passKor(p) {
   const aktiv = st.verktyg[b.id] ?? (b.typ === 'tid' ? 'tid' : b.typ === 'bedomning' ? 'bed' : '');
   const rec = st.rec?.blockId === b.id ? st.rec : null;
   const media = blockMedia(b);
-  const antal = { film: media.filter(m => m.typ === 'video').length, ljud: media.filter(m => m.typ === 'audio').length, tid: b.tider?.length || 0, bed: b.resultat ? 1 : 0, text: b.kommentar ? 1 : 0 };
+  const antal = { film: media.filter(m => m.typ === 'video').length, ljud: media.filter(m => m.typ === 'audio').length, bild: media.filter(m => m.typ === 'image').length, tid: b.tider?.length || 0, bed: b.resultat ? 1 : 0, text: b.kommentar ? 1 : 0 };
   const vk = (v, ikon, namn, n, atr = '', klass = '') => `<button type="button" class="vk ${klass}" ${atr}><span class="vk-ik">${ikon}</span><span class="vk-namn">${namn}</span>${n ? `<i class="vk-n">${v === 'bed' || v === 'text' ? '✓' : n}</i>` : ''}</button>`;
   const vv = (v, ikon, namn, n) => vk(v, ikon, namn, n, `data-action="pass-verktyg" data-v="${v}" data-block="${b.id}"`, aktiv === v ? 'on' : '');
   const verktyg = `<div class="verktyg">
     ${kanKomprimera()
       ? vk('film', '🎥', 'Filma', antal.film, `data-action="pass-filma" data-kalla="kamera" data-block="${b.id}"`)
       : `<label class="vk" for="passfilm"><span class="vk-ik">🎥</span><span class="vk-namn">Filma</span>${antal.film ? `<i class="vk-n">${antal.film}</i>` : ''}</label>`}
+    <label class="vk" for="passbild"><span class="vk-ik">📷</span><span class="vk-namn">Bild</span>${antal.bild ? `<i class="vk-n">${antal.bild}</i>` : ''}</label>
     ${vk('ljud', '🎙', rec ? '<span id="recTid">0:00</span>' : 'Ljud', rec ? 0 : antal.ljud, `data-action="pass-ljud" data-block="${b.id}" ${kanSpelaInLjud() ? '' : 'disabled title="Mikrofonen stöds inte här"'}`, rec ? 'on rec' : '')}
     ${vv('tid', '⏱', 'Tid', antal.tid)}
     ${vv('bed', '📊', 'Bedöm', antal.bed)}
     ${vv('text', '📝', 'Notera', antal.text)}
-  </div>${kanKomprimera() ? '' : `<input type="file" id="passfilm" accept="video/*" capture="environment" hidden data-plan="${p.id}" data-block="${b.id}">`}`;
+  </div><input type="file" id="passbild" accept="image/*" hidden data-plan="${p.id}" data-block="${b.id}">${kanKomprimera() ? '' : `<input type="file" id="passfilm" accept="video/*" capture="environment" hidden data-plan="${p.id}" data-block="${b.id}">`}`;
   let kropp = '';
   if (aktiv === 'tid') {
     const bast = b.tider?.length ? Math.min(...b.tider.map(t => t.sek)) : null;
@@ -333,9 +334,10 @@ function inspelningar(p, b, rec, media) {
   return `<div class="progress" hidden id="passbar"><i style="width:0%"></i></div>
     <p class="small muted" id="passhint" style="margin:0 0 6px">${hint}</p>
     ${kanKomprimera() ? `<p class="small" style="margin:0 0 6px"><a href="#" data-action="pass-filma" data-kalla="bibliotek" data-block="${b.id}">Välj en film från telefonen i stället ›</a></p>` : ''}
-    ${media.length ? `<ul class="list small">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>
-      ${m.id !== 'film' ? uppKnapp(m, p.id, b.id) : ''}
-      ${m.url || m.id !== 'film' ? `<button class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button>` : ''}
+    ${media.length ? `<ul class="list small">${media.map(m => `<li class="row media-rad" data-mid="${m.id}"><span class="grow"><b>${m.typ === 'audio' ? '🎙' : m.typ === 'image' ? '📷' : '🎥'} ${esc(m.namn || m.typ)}</b><div class="muted">${esc((m.t || '').slice(0, 16).replace('T', ' '))} · ${m.url ? 'uppladdad' : 'väntar på uppladdning'}</div></span>
+      ${m.id !== 'film' && m.typ !== 'image' ? uppKnapp(m, p.id, b.id) : ''}
+      ${m.typ === 'image' && m.url ? `<img src="${esc(m.url)}" alt="" style="grid-column:1/-1;width:100%;max-height:40vh;object-fit:contain;border-radius:10px;margin-top:6px">` : ''}
+      ${m.typ === 'image' ? '' : m.url || m.id !== 'film' ? `<button class="film" data-action="pass-spela" data-mid="${m.id}" data-typ="${m.typ}" data-url="${esc(m.url || '')}">Spela</button>` : ''}
       ${bortKnapp(m, p.id, b.id)}
       ${m.typ === 'video' && m.url && !m.filmId ? `<button class="film" data-action="pass-till-bibliotek" data-block="${b.id}" data-mid="${m.id}">Till Träna själv</button>` : m.filmId ? '<span class="small muted">i biblioteket</span>' : ''}</li>`).join('')}</ul>` : ''}`;
 }
@@ -396,6 +398,37 @@ export async function passFilVald(input) {
   (b.media = b.media || []).push({ id: m.id, typ: 'video', url: m.url, namn: m.namn, t: m.t, lokal: m.lokal }); b.klar = true;
   const r = await sparaPlan(p);
   ui.toast(!r.ok ? `Gick inte: ${r.fel}` : m.url ? 'Filmen är uppladdad och sparad på spelaren' : `Filmen är sparad på telefonen${m.fel && r2Pa() ? ` (uppladdningen misslyckades: ${m.fel})` : ''}`);
+  ui.route();
+}
+
+// Bilden på momentet (Haris 2026-12-17): görs om till en JPEG (högst 1600 px), laddas upp och läggs på blocket. Föräldern ser den i passet.
+const jpegAv = file => new Promise((ok, nej) => {
+  const u = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    c.toBlob(b => b ? ok(b) : nej(new Error('bilden gick inte att göra om')), 'image/jpeg', 0.85);
+  };
+  im.onerror = () => { URL.revokeObjectURL(u); nej(new Error('bilden gick inte att läsa')); };
+  im.src = u;
+});
+export async function passBildVald(input) {
+  const file = input.files?.[0]; if (!file) return;
+  const p = plan(input.dataset.plan), b = p.block.find(x => x.id === input.dataset.block);
+  input.value = '';
+  if (!r2Pa()) { ui.toast('Lagringen är inte på, så bilden kan inte sparas'); return; }
+  const hint = $('#passhint'); if (hint) hint.textContent = 'Sparar bilden…';
+  taKommentar(b);
+  try {
+    const blob = await jpegAv(file);
+    const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), namn = `${b.titel.slice(0, 40)} ${p.datum}.jpg`;
+    const u = await laddaUppFil({ klientId: p.uid, filnamn: `${id}.jpg`, typ: 'image/jpeg' }, blob);
+    if (!u.ok) { ui.toast(`Gick inte: ${u.fel}`); ui.route(); return; }
+    (b.media = b.media || []).push({ id, typ: 'image', url: u.url, namn, t: new Date().toISOString() }); b.klar = true;
+    const r = await sparaPlan(p);
+    ui.toast(r.ok ? 'Bilden är sparad' : `Gick inte: ${r.fel}`);
+  } catch (e) { ui.toast(`Gick inte: ${e?.message || e}`); }
   ui.route();
 }
 
