@@ -43,7 +43,7 @@ const ALLMANT = [
 
 const lista = x => Array.isArray(x) ? x : (x === '' || x == null ? [] : [x]);
 const nivor = v => lista(v?.niva).map(Number).filter(Boolean).sort((a, b) => a - b);
-let st = { allmant: {}, hamtat: 0, hamtar: false, flik: 'lista', filter: 'alla', sok: '', utkast: null, filmer: null, passfilmer: null, r2: null, laddar: null };
+let st = { allmant: {}, fran: null, franHamtar: false, hamtat: 0, hamtar: false, flik: 'lista', filter: 'alla', sok: '', utkast: null, filmer: null, passfilmer: null, r2: null, laddar: null };
 let ui = null;
 export function ovfInit(deps) { ui = deps; }
 
@@ -173,8 +173,37 @@ function huvud() {
     <div class="eyebrow">Övningsbanken</div><h1 style="margin:0">Ändra övningarna</h1>
     <p class="small muted">Ändra en övning, lägg till nya, ta bort och koppla filmer. Det du sparar gäller direkt när du planerar och kör pass.</p>
     <p class="small" style="margin:6px 0 0"><b>${ov.length}</b> övningar · ${andrade} ändrade eller nya</p>
-    <div class="chips">${flik('lista', 'Övningarna')}${flik('ny', '+ Ny övning')}${flik('allmant', 'Allmänna frågor')}</div>
+    <div class="chips">${flik('lista', 'Övningarna')}${flik('ny', '+ Ny övning')}${flik('passen', 'Från passen')}${flik('allmant', 'Allmänna frågor')}</div>
   </section>`;
+}
+
+// Övningar som Haris använt i passen (punkt 4, steg 1). Bara visning: servern räknar om ur passen varje gång.
+const normNamn = t => String(t || '').trim().toLowerCase();
+function franPassen() {
+  if (!st.fran) {
+    if (!st.franHamtar) { st.franHamtar = true; api.admin.get('/admin/ovningsbank/fran-passen').then(r => { st.fran = r.ok ? r : { fel: r.fel || 'Gick inte' }; st.franHamtar = false; if (st.flik === 'passen') ritaOm(); }); }
+    return '<section class="panel"><p class="muted" style="margin:0">Räknar ur passen…</p></section>';
+  }
+  if (st.fran.fel) return `<section class="panel"><p class="muted" style="margin:0">Gick inte att läsa passen: ${esc(st.fran.fel)}</p></section>`;
+  const bank = ovningar(), { ovningar: lista, uteslutna: u } = st.fran;
+  const ord = st.sok.trim().toLowerCase();
+  const rader = lista.filter(o => !ord || (o.namn || '').toLowerCase().includes(ord));
+  const bankNamn = o => bank.find(b => b.id === o.id)?.namn;
+  const rad = o => {
+    const iBank = o.kalla === 'bank', namn = iBank ? bankNamn(o) || o.namn : o.namn;
+    const liknar = !iBank && bank.find(b => normNamn(b.namn) === normNamn(o.namn));
+    const ant = o.stavningar.length > 1 ? ` · stavas ${o.stavningar.map(x => `«${esc(x)}»`).join(', ')}` : '';
+    return `<li class="panel" style="margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${esc(namn)}</b><span class="small"><b>${o.genomforda}</b> genomförda</span></div>
+      <div class="small muted">${iBank ? 'Ur övningsbanken' : 'Ny ur passen'} · ${o.forekomster} ${o.forekomster === 1 ? 'gång' : 'gånger'} planerad · ${o.minuter ? `${o.minuter} min` : '– min'}${o.kategorier.length ? ` · ${esc(o.kategorier.join(' · '))}` : ''}${o.senast ? ` · senast ${esc(o.senast)}` : ''}${ant}</div>
+      ${o.desc ? `<div class="small" style="margin-top:4px">${esc(o.desc)}</div>` : ''}
+      ${liknar ? `<div class="small" style="margin-top:4px;color:var(--brand,#0aa)">Heter samma som «${esc(liknar.namn)}» i banken, men hålls separat tills du säger till.</div>` : ''}
+      <div class="small muted" style="margin-top:4px">ID ${esc(o.id)}</div></li>`;
+  };
+  return `<section><p class="small muted">Övningar som finns i passen. Namnet jämförs utan skillnad på stora och små bokstäver och utan mellanslag före och efter. Samtal, anteckningar och moment utan namn tas inte med.</p>
+    <p class="small" style="margin:6px 0 0"><b>${lista.length}</b> övningar · ${lista.reduce((n, o) => n + o.genomforda, 0)} genomförda moment i ${st.fran.pass} pass</p>
+    <p class="small muted" style="margin:2px 0 8px">Borta ur listan: ${u.samtal} samtal, ${u.anteckning} anteckningar, ${u.tomma} tomma moment</p>
+    <input type="search" id="ovfSok" class="ovf-sok" placeholder="Sök övning" value="${esc(st.sok)}" autocomplete="off"></section>
+    <ul class="list" style="list-style:none;padding:0;margin:0">${rader.map(rad).join('') || '<li class="muted small">Ingen övning matchar.</li>'}</ul>`;
 }
 
 export function ovfView(id) {
@@ -201,6 +230,7 @@ export function ovfView(id) {
       <section class="panel ovf-form" id="ovfFalt" data-id="ny">${falt(st.utkast.v)}</section>
       <section class="ovf-knappar"><button class="btn grad block" data-action="ovf-sparany">Lägg till övningen</button></section>`;
   }
+  if (st.flik === 'passen') return huvud() + franPassen();
   if (st.flik === 'allmant') {
     const a = st.allmant;
     return huvud() + `<section class="panel ovf-form">${ALLMANT.map(([k, f, val]) => fraga(esc(f), FLERA, `<div class="chips ovf-chips">${val.map(x => `<button type="button" class="chip ${lista(a[k]).includes(x) ? 'on' : ''}" data-action="ovf-allm" data-k="${k}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`)).join('')}
@@ -301,7 +331,7 @@ async function sparaOvning() {
 
 export async function ovfAction(action, el, e) {
   const { toast, route, go } = ui;
-  if (action === 'ovf-flik') { e?.preventDefault?.(); lasFalt(); st.flik = el.dataset.flik; st.utkast = null; route(); window.scrollTo(0, 0); return true; }
+  if (action === 'ovf-flik') { e?.preventDefault?.(); lasFalt(); st.flik = el.dataset.flik; st.utkast = null; if (st.flik === 'passen') st.fran = null; route(); window.scrollTo(0, 0); return true; }
   if (action === 'ovf-filter') { st.filter = el.dataset.f; route(); return true; }
   if (action === 'ovf-spara' || action === 'ovf-nasta') {
     el.disabled = true;

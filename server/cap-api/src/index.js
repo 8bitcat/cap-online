@@ -905,6 +905,33 @@ async function taBortInspelning(env, plan, mid) {
   }
   return !!(iPlan || m);
 }
+async function ovningarFranPassen(env) {
+  const planer = await hamtaAlla(env, 'plan:');
+  const grupper = new Map(), ute = { samtal: 0, anteckning: 0, tomma: 0 };
+  const klar = b => !!(b.klar || b.tider?.length || b.resultat || b.media?.length || b.film || String(b.kommentar || '').trim());
+  for (const pl of planer) for (const b of pl.block || []) {
+    const namn = String(b.titel || '').trim();
+    if (b.typ === 'samtal') { ute.samtal++; continue; }
+    if (b.typ === 'text') { ute.anteckning++; continue; }
+    if (!namn) { ute.tomma++; continue; }
+    const nyckel = b.ovningId ? `bank:${b.ovningId}` : `namn:${namn.toLowerCase()}`;
+    const g = grupper.get(nyckel) || { nyckel, forekomster: 0, genomforda: 0, senast: '', block: null, namn: new Set() };
+    g.forekomster++; if (klar(b)) g.genomforda++;
+    const nar = `${pl.datum || ''}|${pl.uppdaterad || ''}`;
+    if (nar >= g.senast) { g.senast = nar; g.block = b; }
+    g.namn.add(namn); grupper.set(nyckel, g);
+  }
+  const hex = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 5).map(x => x.toString(16).padStart(2, '0')).join('');
+  const ovningar = [];
+  for (const g of grupper.values()) {
+    const b = g.block, bank = g.nyckel.startsWith('bank:');
+    ovningar.push({ id: bank ? g.nyckel.slice(5) : `au${await hex(g.nyckel)}`, kalla: bank ? 'bank' : 'passen', namn: String(b.titel).trim(),
+      kategorier: b.kategorier || [], minuter: b.minuter || 0, desc: b.desc || '', typ: b.typ,
+      forekomster: g.forekomster, genomforda: g.genomforda, senast: g.senast.split('|')[0], stavningar: [...g.namn].sort() });
+  }
+  ovningar.sort((a, c) => c.genomforda - a.genomforda || c.forekomster - a.forekomster || a.namn.localeCompare(c.namn, 'sv'));
+  return { ok: true, ovningar, uteslutna: ute, pass: planer.length };
+}
 async function planerMedMedia(env, planer) {
   const uids = [...new Set(planer.map(x => x.uid).filter(Boolean))];
   const med = Object.fromEntries(await Promise.all(uids.map(async u => [u, (await env.DB.get(`med:${u}`, 'json')) || []])));
@@ -2431,6 +2458,12 @@ export default {
       // Övningsbanken (Carl 2026-11-25: "ett ställe där Haris kan lägga upp nya och ta bort övningar … och lägga till
       // filmer till övningarna"). Grunden är data/ovningsbank.json i appen; här ligger det Haris ändrat eller lagt till
       // (obank:<id>, hela övningen) och de han tagit bort (obank:borta). Appen lägger ihop dem.
+      // Övningsbanken fylls på ur passen (Haris 2026-12-18, punkt 4 steg 1). Bara läsning: inget i passen, bedömningarna eller
+      // filmerna ändras. Moment som valts ur banken räknas på sitt bank-id. Övriga grupperas på namnet (utan skillnad på
+      // stora och små bokstäver, utan mellanslag före och efter) och får ett fast id av namnet. Samtal, anteckningar och
+      // moment utan namn räknas inte som övningar. "Genomfört" = momentet har bockats av eller har tid, resultat,
+      // inspelning eller kommentar. Räknaren räknas om ur passen varje gång, så ett omsparat pass ökar den aldrig.
+      if (p === '/admin/ovningsbank/fran-passen' && req.method === 'GET') return svar(await ovningarFranPassen(env));
       if (p === '/admin/ovningsbank' && req.method === 'GET') {
         const [ovningar, borta] = await Promise.all([hamtaAllaMedId(env, 'obank:o:'), env.DB.get('obank:borta', 'json')]);
         return svar({ ok: true, ovningar, borta: borta || [] });
