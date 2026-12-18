@@ -494,20 +494,20 @@ async function bokaActionNu(action, el) {
   }
   if (action === 'boka-avboka') {
     // Sen avbokning: en ruta som måste godkännas med OK (Haris 2026-12-13), i stället för två tryck
-    if (senAvbokning(v, slot)) {
+    // En enda ruta direkt när man trycker Avboka (Haris 2026-12-18): frågan och varningen om saldot står tillsammans
+    {
       if (el.disabled) return true;
       el.disabled = true;
+      const sen = senAvbokning(v, slot);
       const ja = await bekrafta({
-        titel: 'Sen avbokning',
-        text: 'Det är mindre än 24 timmar kvar till passet. Avbokar du nu debiteras passet ändå. Tryck OK för att avboka och godkänna det.',
-        ok: 'OK, avboka', avbryt: 'Behåll passet', fara: true,
+        titel: sen ? 'Sen avbokning' : 'Avboka passet?',
+        text: sen
+          ? 'Är du säker på att du vill avboka passet? Det är mindre än 24 timmar kvar, så ett pass dras från ditt saldo.'
+          : 'Är du säker på att du vill avboka passet?',
+        ok: 'Ja, avboka', avbryt: 'Behåll passet', fara: true,
       });
       el.disabled = false;
       if (!ja) return true;
-    } else if (!el.dataset.armed) {
-      el.dataset.armed = '1'; const t = el.textContent;
-      el.textContent = 'Tryck igen för att avboka';
-      el.classList.add('armed'); setTimeout(() => { delete el.dataset.armed; el.textContent = t; el.classList.remove('armed'); }, 5000); return true;
     }
     const r = await api.post('/boka/avboka', { v, slot }, token());
     toast(!r.ok ? (r.fel || 'Gick inte') : r.sen ? `Avbokad. Mindre än 24 timmar kvar: ${r.sen}` : 'Avbokad');
