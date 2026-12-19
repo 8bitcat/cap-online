@@ -20,7 +20,15 @@ if [ "${1:-}" = "--r2" ]; then
   npx wrangler r2 bucket create cap-media 2>&1 | tail -2 || true
   sed -i 's/^# \[\[r2_buckets\]\]/[[r2_buckets]]/; s/^# binding = "MEDIA"/binding = "MEDIA"/; s/^# bucket_name = "cap-media"/bucket_name = "cap-media"/' wrangler.toml
 fi
-npx wrangler deploy 2>&1 | grep -vE "^\s*$" | tail -4
+# D1 (sedan 2026-12-19): nyckeln i .secrets saknar D1-behörighet. Nekas den driftsätter vi med wranglers inloggning
+# (npx wrangler login), som har den.
+UT="$(npx wrangler deploy 2>&1)" || true
+if echo "$UT" | grep -qE "Authentication error|code: 10000|code: 7403"; then
+  echo "(nyckeln nekades, troligen D1-behörighet; driftsätter med wranglers inloggning)"
+  UT="$(env -u CLOUDFLARE_API_TOKEN npx wrangler deploy 2>&1)" || true
+fi
+echo "$UT" | grep -vE "^\s*$" | tail -4
+echo "$UT" | grep -qE "Deployed|Current Version ID" || { echo "DRIFTSÄTTNINGEN MISSLYCKADES"; exit 1; }
 if [ "${1:-}" = "--secrets" ]; then
   F=/c/Users/palss/.secrets/cap-admin-losen.txt
   [ -s "$F" ] || python -c "import secrets; a='bdfghjklmnprstvz'; v='aeiouy'; import random; r=secrets.SystemRandom(); print(''.join(r.choice(a)+r.choice(v) for _ in range(3)) + '-' + str(r.randint(100,999)))" > "$F"

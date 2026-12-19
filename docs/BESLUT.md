@@ -3,6 +3,25 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-19 – datan flyttad från KV till D1
+
+- **Varför** (Carl 19 dec: «kan vi göra flytten till d1?»): Cloudflare mejlade att kontot använt 50 % av KV:s gratistak.
+  Taket för list-anrop är 1 000 om dygnet för hela kontot. cap-api stod för 780 av 900 den 17 dec, eftersom nästan varje
+  skärm hämtar alla `vecka:`/`plan:` med list plus en läsning per nyckel. Når taket slutar CAP (och kontots andra appar)
+  att fungera till 01.00. D1 är också gratis: 5 miljoner lästa och 100 000 skrivna rader om dygnet.
+- **Vad:** `server/cap-api/src/d1kv.js` ger D1 samma gränssnitt som KV (get/put/delete/list), så resten av koden är
+  orörd. Tabellen `kv(k, v, e)` i databasen `cap-db`. `hamtaAlla`/`hamtaAllaMedId` är nu en fråga i stället för list +
+  en get per nyckel.
+- **D1:s tak på 50 frågor per anrop:** get i samma varv blir en fråga, allt som läses cachas under anropet, och alla
+  skrivningar i ett anrop går in som en transaktion när svaret är klart (index.js väntar in `klar()`; misslyckas den
+  svarar API:t 503 i stället för ett ok som inte sparades). Påminnelserna laddar `pam:` och `klient:` i två frågor.
+- **Tillbaka:** varje skrivning speglas till KV-namnrymden (bindningen `KV`). `LAGRING = "kv"` under [vars] går tillbaka
+  utan att något saknas. `KV_SPEGEL = "0"` stänger av spegeln när D1 gått en tid utan problem.
+- **Driftsättning:** nyckeln i `.secrets/cloudflare-workers.txt` saknar D1-behörighet, så `api-deploy.sh` driftsätter
+  med wranglers inloggning när nyckeln nekas. Flytten gjordes med `tools/d1-flytt.mjs` (ögonblicksbild, skriv,
+  skillnad efter driftsättningen, jämför). Test: `node --no-warnings tools/d1kv-test.mjs` (35 kontroller) och
+  Playwright-testerna mot `wrangler dev --local` gav samma resultat med D1 som med KV.
+
 ## 2026-12-11 – radera en inspelning direkt efteråt
 
 - **Varför** (Haris i WhatsApp 11 dec: "Vill kunna radera inspelningar direkt efteråt om jag inte är nöjd eller om jag

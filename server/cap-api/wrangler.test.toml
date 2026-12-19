@@ -25,8 +25,15 @@ APP_LANK_IOS = "https://apps.apple.com/se/app/cap/id6825529179"
 [triggers]
 crons = ["*/15 * * * *"]
 
+# Datan ligger i D1 sedan 2026-12-19 (env.DB = src/d1kv.js ovanpå D1). KV-namnrymden får en kopia av varje skrivning
+# så att vi kan gå tillbaka med LAGRING = "kv" under [vars]. KV_SPEGEL = "0" stänger av kopian.
+[[d1_databases]]
+binding = "D1"
+database_name = "cap-db"
+database_id = "7f8155bb-4f24-4312-98f2-79d696de94fd"
+
 [[kv_namespaces]]
-binding = "DB"
+binding = "KV"
 id = "82d710ec9f334606ac2fc8ab2f0aaca5"
 
 [[r2_buckets]]
