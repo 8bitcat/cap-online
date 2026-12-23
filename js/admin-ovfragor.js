@@ -180,7 +180,7 @@ function huvud() {
 // Hur ofta övningarna använts (Haris 2026-12-23). Räknas på övningens fasta id; namnet hämtas ur banken.
 function anvandning() {
   if (!st.fran) {
-    if (!st.franHamtar) { st.franHamtar = true; api.admin.get('/admin/ovningsbank/anvandning').then(r => { st.fran = r.ok ? r : { fel: r.fel || 'Gick inte' }; st.franHamtar = false; if (st.flik === 'anvandning') ritaOm(); }); }
+    if (!st.franHamtar) { st.franHamtar = true; Promise.all([api.admin.get('/admin/ovningsbank/anvandning'), bankLaddaOm()]).then(([r]) => { st.fran = r.ok ? r : { fel: r.fel || 'Gick inte' }; st.franHamtar = false; if (st.flik === 'anvandning') ritaOm(); }); }
     return '<section class="panel"><p class="muted" style="margin:0">Räknar…</p></section>';
   }
   if (st.fran.fel) return `<section class="panel"><p class="muted" style="margin:0">Gick inte att läsa passen: ${esc(st.fran.fel)}</p></section>`;

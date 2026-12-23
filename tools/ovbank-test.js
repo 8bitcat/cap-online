@@ -33,7 +33,7 @@ if (!/127\.0\.0\.1|localhost/.test(API)) { console.error('Bara mot en lokal test
   const blk = (id, titel, typ = 'ovning', extra = {}) => ({ id, typ, titel, minuter: 6, kategorier: ['Teknik'], ...extra });
   const OV = 'nprov123';
   await adm('PUT', `/admin/ovningsbank/${OV}`, { namn: 'Konbana', egen: true });
-  const p1 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Ture', titel: 'OB 1', datum: '2026-12-10', delad: true, block: [
+  const p1 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Ture', titel: 'OB 1', datum: '2026-12-10', delad: true, historik: true, block: [
     blk('k1aaaa', 'Konbana', 'bedomning', { klar: true, ovningId: OV }),
     blk('k2aaaa', 'Konbana extra snabb', 'ovning', { klar: true, ovningId: OV }),
     blk('k3aaaa', 'Konbana', 'ovning', { klar: true }),
@@ -79,7 +79,7 @@ if (!/127\.0\.0\.1|localhost/.test(API)) { console.error('Bara mot en lokal test
   await a.click('form#passform button[type=submit]'); await a.waitForTimeout(3000);
   const s1 = await hamta(p1.id);
   koll('ändrad rubrik i passet: kopplingen bevaras', s1.block[0].titel === 'Ture egen variant' && s1.block[0].ovningId === OV);
-  koll('ändrad rubrik skapar ingen ny övning', Object.keys((await adm('GET', '/admin/ovningsbank')).ovningar).join() === OV);
+  koll('ändrad rubrik på ett kopplat moment skapar ingen ny övning', !Object.values((await adm('GET', '/admin/ovningsbank')).ovningar).some(o => o.namn === 'Ture egen variant'));
   const kopia = (await adm('GET', '/admin/planer')).planer.find(p => p.uid === kid2);
   koll('kopia till en annan spelare får med övnings-id', kopia?.block[0]?.ovningId === OV && kopia.block[1].ovningId === OV);
   const nytt = (await adm('POST', '/admin/plan', { uid: kid2, barn: 'Maja', titel: 'Ur mallen', datum: '2026-12-20', block: mall.block })).plan;
@@ -91,6 +91,31 @@ if (!/127\.0\.0\.1|localhost/.test(API)) { console.error('Bara mot en lokal test
   const efter = ov(await rakna());
   koll('sparat utan id (gammal version): kopplingen tappas inte', (await hamta(p1.id)).block[0].ovningId === OV);
   koll('5 omsparningar ökar inte räknaren', fore.forekomster === efter.forekomster && fore.genomforda === efter.genomforda, `${efter.genomforda}/${efter.forekomster}`);
+
+  // nya, fritt namngivna övningar registreras när passet sparas
+  const bankNamn = async () => Object.values((await adm('GET', '/admin/ovningsbank')).ovningar);
+  const spara = p => adm('PUT', `/admin/plan/${p.id}`, p).then(x => x.plan);
+  let q = (await adm('POST', '/admin/plan', { uid: kid2, barn: 'Maja', titel: 'Fritt', datum: '2026-12-21', block: [
+    blk('a1aaaa', 'Vändningsleken'), blk('a2aaaa', 'vändningsleken '), blk('a3aaaa', 'Dagens moment'), blk('a4aaaa', 'Dagens moment. Avslut.'),
+    blk('a5aaaa', 'Avslut'), blk('a6aaaa', 'Stationsträning'), blk('a7aaaa', 'Inledande samtal', 'samtal'), blk('a8aaaa', '') ] })).plan;
+  const ny = (await bankNamn()).filter(o => o.namn === 'Vändningsleken');
+  const id = ny[0]?.id;
+  koll('ny övning registreras en gång, med slumpat id', ny.length === 1 && /^n[a-z0-9]{10}$/.test(id) && q.block[0].ovningId === id && q.block[1].ovningId === id, id);
+  koll('allmänna rubriker, samtal och tomma moment registreras inte', q.block.slice(2).every(x => !x.ovningId));
+  q.block[7].titel = 'Jonglera i fart'; q = await spara(q);
+  koll('tomt moment som får ett namn registreras', !!q.block[7].ovningId && q.block[7].ovningId !== id);
+  await adm('PUT', `/admin/ovningsbank/${id}`, { namn: 'Snurrleken', egen: true });
+  const q2 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Ture', titel: 'Fritt 2', datum: '2026-12-22', block: [blk('b1aaaa', 'Snurrleken'), blk('b2aaaa', 'Vändningsleken'), blk('b3aaaa', 'Grunden', 'ovning'), blk('b4aaaa', 'Slalom genom fem koner')] })).plan;
+  koll('efter namnbyte: både nya och gamla namnet ger samma id', q2.block[0].ovningId === id && q2.block[1].ovningId === id);
+  koll('grundbankens övningar känns igen', q2.block[3].ovningId === 'e1-slalom');
+  q.block[0].titel = 'Snurrleken för Maja'; q = await spara(q);
+  koll('egen rubrik på ett kopplat moment behåller id', q.block[0].ovningId === id);
+  q.block[0].titel = 'Jonglera i fart'; q = await spara(q);
+  koll('rubrik bytt till en annan övnings namn byter övning', q.block[0].ovningId === q.block[7].ovningId);
+  const antal = (await bankNamn()).length;
+  const orort = await hamta(p1.id); await spara(orort);
+  koll('gamla okopplade moment lämnas orörda när passet sparas om', !(await hamta(p1.id)).block[2].ovningId && (await bankNamn()).length === antal);
+  for (const x of [q, q2]) await adm('DELETE', `/admin/plan/${x.id}`);
 
   // koppla efter godkännande, och ångra
   const utanTid = p => JSON.stringify({ ...p, uppdaterad: 0 });

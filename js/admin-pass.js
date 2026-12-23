@@ -4,7 +4,7 @@
 import { api, laddaUppFil } from './api.js';
 import { bekrafta } from './dialog.js';
 import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js';
-import { sattMal, ovning, bankNu, hamtaBank, klippHtml } from './ovningsbank.js';
+import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm } from './ovningsbank.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -430,6 +430,8 @@ function inspelningar(p, b, rec, media) {
 
 async function sparaPlan(p) {
   const r = p.id ? await api.admin.put(`/admin/plan/${p.id}`, p) : await api.admin.post('/admin/plan', p);
+  // en ny övning kan ha registrerats när passet sparades
+  if (r.ok && bankNu() && r.plan.block.some(b => b.ovningId && !ovning(b.ovningId))) bankLaddaOm();
   if (r.ok) { const i = st.planer.findIndex(x => x.id === r.plan.id); if (i >= 0) st.planer[i] = r.plan; else st.planer.unshift(r.plan); }
   return r;
 }

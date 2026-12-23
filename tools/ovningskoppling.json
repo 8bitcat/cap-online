@@ -1,0 +1,83 @@
+{
+ "beskrivning": "Haris beslut 2026-12-23. Permanenta övnings-id. Används först när Haris godkänt sammanställningen.",
+ "ovningar": [
+  {
+   "id": "mall-uppvarmning",
+   "namn": "Ball Mastery",
+   "alias": [
+    "Uppvärmning med boll"
+   ]
+  },
+  {
+   "id": "mall-konbana",
+   "namn": "Konbana",
+   "alias": [
+    "Konbana bedömning"
+   ]
+  },
+  {
+   "id": "ndedg2sghkn",
+   "namn": "Koordinationsstege",
+   "alias": [
+    "Stege",
+    "Stege för koordination"
+   ]
+  },
+  {
+   "id": "ngekxfnakrm",
+   "namn": "Koordination 2 och 2",
+   "alias": [
+    "Två o två koordination"
+   ]
+  },
+  {
+   "id": "nd6vz7q5v7m",
+   "namn": "Första touch (5 vägar)",
+   "alias": [
+    "Första touch (5vägs)"
+   ]
+  },
+  {
+   "id": "nvxrr9v2kjz",
+   "namn": "Första touch",
+   "alias": []
+  },
+  {
+   "id": "nvm7wcp8jas",
+   "namn": "Första touch och koordination",
+   "alias": []
+  }
+ ],
+ "attBesluta": [
+  {
+   "id": "mall-spel",
+   "namn": "Spel med moment",
+   "alias": []
+  },
+  {
+   "id": "npynbhwyw5p",
+   "namn": "Första touch + avslut",
+   "alias": []
+  },
+  {
+   "id": "nj85mm9fj6v",
+   "namn": "Passningar (första touch på olika sätt)",
+   "alias": []
+  },
+  {
+   "id": "n5rd274n4qf",
+   "namn": "Passningsövning DUO",
+   "alias": []
+  },
+  {
+   "id": "nfw2zcwz2ch",
+   "namn": "Kvadraten",
+   "alias": []
+  },
+  {
+   "id": "n3ne7csctst",
+   "namn": "Översteg",
+   "alias": []
+  }
+ ]
+}

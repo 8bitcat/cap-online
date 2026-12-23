@@ -39,7 +39,7 @@ const TEL = '070-444 55 66';
   await a.goto(base + 'index.html#/login', { waitUntil: 'networkidle' });
   if (await a.$('#anv-lage')) await a.click('#anv-lage');
   for (let i = 0; i < 4 && !/admin\/(idag|klienter)/.test(a.url()); i++) { await a.fill('#anv', 'haris@test.se'); await a.fill('#losen', 'testlosen'); await a.click('form[data-form=login] button[type=submit]'); await a.waitForURL(/#\/admin\/(idag|klienter)/, { timeout: 8000 }).catch(() => {}); } await a.waitForTimeout(1200);
-  koll('Haris meny längst ner har Övningar', (await flikar(a)).join(',') === 'Idag,Klienter,Tider,Övningar,Filmbank,Mer', (await flikar(a)).join(','));
+  koll('Haris meny längst ner har Övningar', (await flikar(a)).join(',') === 'Idag,Klienter,Tider,Övningar,Filmbank,X,Mer', (await flikar(a)).join(','));
   koll('bara Haris inloggad: ingen ⇄', await a.$eval('#vaxla', e => e.hidden));
 
   // en klient att planera åt

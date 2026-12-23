@@ -76,6 +76,7 @@
 
 import { kollaTransaktion } from './apple.js';
 import { d1kv } from './d1kv.js';
+import GRUND from '../../../data/ovningsbank.json' with { type: 'json' };
 
 // Lagringen (2026-12-19): env.DB är D1 (bindningen D1) med samma gränssnitt som KV, se d1kv.js. KV:s gratisnivå tog
 // slut på list-anrop (780 av 1 000 om dygnet den 17 dec). Varje skrivning speglas till KV (bindningen KV) så att vi kan
@@ -928,7 +929,47 @@ async function taBortInspelning(env, plan, mid) {
 // att Haris kan välja koppling; ingenting skapas eller slås ihop av sig självt. Genomfört = avbockat, tid, resultat,
 // inspelning eller film, även sådant som lagts till i efterhand. En kommentar räcker inte.
 const arGenomfort = b => !!(b.klar || b.tider?.length || b.resultat || b.media?.length || b.film);
-const arRubrik = namn => /^dagens moment\b/i.test(namn);
+const normNamn = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
+// Allmänna rubriker är ingen övning (Haris 2026-12-23)
+const RUBRIKER = new Set(['dagens moment', 'dagens moment. avslut', 'avslut', 'stationsträning']);
+const arRubrik = namn => RUBRIKER.has(normNamn(namn));
+// Nya, fritt namngivna övningar registreras i banken när passet sparas (Haris 2026-12-23). Id:t slumpas och räknas aldrig
+// ur namnet. Stämmer rubriken exakt med en övnings namn, eller ett tidigare namn (alias), används den övningens id.
+const OVNINGSTYPER = ['ovning', 'film', 'tid', 'bedomning'];
+async function namnIndex(env) {
+  const [egna, borta] = await Promise.all([hamtaAllaMedId(env, 'obank:o:'), env.DB.get('obank:borta', 'json')]);
+  const bank = new Map(GRUND.ovningar.map(o => [o.id, o]));
+  for (const [id, o] of Object.entries(egna)) bank.set(id, { ...bank.get(id), ...o });
+  for (const id of borta || []) bank.delete(id);
+  const idx = new Map();
+  // nuvarande namn går före tidigare namn
+  for (const o of bank.values()) for (const a of o.alias || []) idx.set(normNamn(a), o.id);
+  for (const o of bank.values()) idx.set(normNamn(o.namn), o.id);
+  return idx;
+}
+const nyOvning = (id, namn) => ({ id, namn, desc: '', omrade: '', kalla: 'Från ett pass', kommentar: '', tid: null, maltid: null, film: null, egen: true,
+  var: [], typer: [], faser: [], nivor: [], positioner: [], ytor: [], alder: [], erfarenhet: [], fardighet: [], utr: [], sallskap: [], plats: [],
+  typ: 'Övning', fas: '', niva: null, yta: '', position: 'Alla', andrad: nu() });
+// Bara nya moment och moment vars rubrik just ändrats. Gamla moment som sparas om orörda lämnas som de är.
+async function registreraOvningar(env, plan, gammal) {
+  let idx = null;
+  for (const b of plan.block) {
+    const g = gammal?.block?.find(x => x.id === b.id), namn = normNamn(b.titel);
+    if (!OVNINGSTYPER.includes(b.typ) || !namn || arRubrik(b.titel) || (g && normNamn(g.titel) === namn)) continue;
+    idx = idx || await namnIndex(env);
+    if (b.ovningId) {
+      // rubriken byttes till en annan övnings namn: då är det den övningen. En egen rubrik behåller kopplingen.
+      if (g && b.ovningId === g.ovningId && idx.has(namn)) b.ovningId = idx.get(namn);
+      continue;
+    }
+    if (!idx.has(namn)) {
+      const id = `n${slump(10, SMA)}`;
+      await env.DB.put(`obank:o:${id}`, JSON.stringify(nyOvning(id, String(b.titel).trim())));
+      idx.set(namn, id);
+    }
+    b.ovningId = idx.get(namn);
+  }
+}
 async function ovningsAnvandning(env) {
   const planer = await planerMedMedia(env, await hamtaAlla(env, 'plan:'));
   const kopplade = new Map(), okopplade = new Map(), ute = { samtal: 0, anteckning: 0, tomma: 0 };
@@ -2485,6 +2526,8 @@ const API = {
       if (p === '/admin/plan' && req.method === 'POST') {
         const d = await json(); if (!d) return fel('trasig JSON');
         const plan = renPlan(d, { id: nyttId('p') });
+        // historik (bara TEST_LAGE): proven lägger in pass som de såg ut före registreringen
+        if (!(env.TEST_LAGE && d.historik)) await registreraOvningar(env, plan, null);
         await env.DB.put(`plan:${plan.id}`, JSON.stringify(plan));
         return svar({ ok: true, plan });
       }
@@ -2556,6 +2599,9 @@ const API = {
           andrad: nu(),
         };
         if (!o.namn) return fel('övningen behöver ett namn');
+        // tidigare namn sparas, så att de fortsätter att leda till samma id
+        const fore = { ...GRUND.ovningar.find(x => x.id === id), ...(await env.DB.get(`obank:o:${id}`, 'json')) };
+        o.alias = [...new Set([...(fore.alias || []), fore.namn, ...lista(d.alias).map(String)])].filter(a => a && normNamn(a) !== normNamn(o.namn)).slice(-30);
         // fälten appen redan läser (ett värde): det första valda, lägsta nivån, Alla om ingen position är vald
         o.typ = o.typer[0] || 'Övning'; o.fas = o.faser[0] || ''; o.niva = o.nivor[0] || null; o.yta = o.ytor[0] || '';
         o.position = !o.positioner.length || o.positioner.includes('Alla') ? 'Alla' : o.positioner.join(', ');
@@ -2675,6 +2721,7 @@ const API = {
         const d = await json(); if (!d) return fel('trasig JSON');
         const plan = renPlan(d, (await planerMedMedia(env, [gammal]))[0]);
         await fyllResultat(env, [plan]); // ett sparat pass tappar aldrig ett resultat som har en bedömning
+        await registreraOvningar(env, plan, gammal);
         await env.DB.put(`plan:${plan.id}`, JSON.stringify(plan));
         if (plan.delad && !gammal.delad) { const kl = await hamtaKlient(env, plan.uid); if (kl) { tillKlient(kl, 'utveckling', 'Passet från Haris', `Haris har delat passet "${plan.titel}" med tider, filmer och kommentarer.`, `/med-haris/${plan.id}`); await sparaKlient(env, kl); } }
         return svar({ ok: true, plan });
