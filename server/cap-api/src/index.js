@@ -1,4 +1,4 @@
-// CAP API. Cloudflare Worker med KV (DB) och, när det är påslaget, R2 (MEDIA) för filmer och ljud.
+// CAP API. Cloudflare Worker med D1 (env.DB, se d1kv.js) och, när det är påslaget, R2 (MEDIA) för filmer och ljud.
 //
 // Konton och inloggning (Carl 2026-10-23: "logga in med telefonnummer … sms med länken … glömt lösenord";
 // 2026-10-25: "sms-inloggning via telefonnummer … länken till det numret för att ladda ner appen")
@@ -75,6 +75,15 @@
 // Köp i appen: POST /mina/kop {jws} → {block, kop}. /mina ger block = det familjen låst upp. Se apple.js.
 
 import { kollaTransaktion } from './apple.js';
+import { d1kv } from './d1kv.js';
+
+// Lagringen (2026-12-19): env.DB är D1 (bindningen D1) med samma gränssnitt som KV, se d1kv.js. KV:s gratisnivå tog
+// slut på list-anrop (780 av 1 000 om dygnet den 17 dec). Varje skrivning speglas till KV (bindningen KV) så att vi kan
+// gå tillbaka med LAGRING = "kv". KV_SPEGEL = "0" stänger av spegeln när D1 har gått en tid utan problem.
+function lagring(env) {
+  if (env.LAGRING === 'kv' || !env.D1) return { ...env, DB: env.KV || env.DB };
+  return { ...env, DB: d1kv(env.D1, { spegel: env.KV_SPEGEL === '0' ? null : env.KV || null, ...(env.D1_VARNA ? { varna: +env.D1_VARNA } : {}) }) };
+}
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' };
 const svar = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...CORS } });
@@ -112,6 +121,7 @@ const POSITIONER = ['mv', 'back', 'mitt', 'anf', 'okand'];
 const slug = s => ren(s, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 async function lista(env, prefix) {
+  if (env.DB.prefix) return (await env.DB.prefix(prefix)).map(([name]) => ({ name }));
   const ut = []; let cursor;
   do { const s = await env.DB.list({ prefix, cursor }); ut.push(...s.keys); cursor = s.list_complete ? null : s.cursor; } while (cursor);
   return ut;
@@ -119,6 +129,10 @@ async function lista(env, prefix) {
 // som hamtaAlla, men som {id: dokument} där id är det som står efter prefixet
 async function hamtaAllaMedId(env, prefix) {
   const ut = {};
+  if (env.DB.prefix) {
+    for (const [k, v] of await env.DB.prefix(prefix)) { const x = JSON.parse(v); if (x) ut[k.slice(prefix.length)] = x; }
+    return ut;
+  }
   let cursor;
   do {
     const l = await env.DB.list({ prefix, cursor });
@@ -129,6 +143,8 @@ async function hamtaAllaMedId(env, prefix) {
   return ut;
 }
 async function hamtaAlla(env, prefix) {
+  // D1: nycklarna och värdena i en enda fråga
+  if (env.DB.prefix) return (await env.DB.prefix(prefix)).map(([, v]) => JSON.parse(v)).filter(Boolean);
   const keys = await lista(env, prefix);
   return (await Promise.all(keys.map(k => env.DB.get(k.name, 'json')))).filter(Boolean);
 }
@@ -721,6 +737,8 @@ async function paminnelser(env, nuL = lokal()) {
       if (!b?.uid || `${datumFor(v, s.dag)}T${s.start}` <= nuL) continue;
       const alla = paminnNar(v, s);
       if (!alla.length || nuL < alla[0].nar) continue;
+      // D1: alla pam:- och klient:-nycklar i två frågor, i stället för flera frågor per påminnelse
+      if (env.DB.prefix && !cache.d1) { cache.d1 = true; await Promise.all([env.DB.prefix('pam:'), env.DB.prefix('klient:')]); }
       const k = await env.DB.get(`klient:${b.uid}`, 'json');
       // föräldern kan stänga av påminnelsen under Inställningar (Carl 2026-11-22)
       if (k?.installningar?.paminnelse === false) continue;
@@ -1029,7 +1047,7 @@ function filEnd(filnamn, typ) {
   return '.mp4';
 }
 
-export default {
+const API = {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(req.url);
@@ -1078,7 +1096,8 @@ export default {
     const json = async () => { try { return await req.json(); } catch { return null; } };
     // notiser skickas i bakgrunden, så att svaret inte väntar på Apple. tillKlient sparar också notisen på klienten
     // (anropa före sparaKlient).
-    const bakgrund = pr => { try { ctx.waitUntil(Promise.resolve(pr).catch(() => {})); } catch { /* ok */ } };
+    // jobb efter svaret; deras skrivningar väntas in (D1, d1kv.klar) innan workern får stänga
+    const bakgrund = pr => { try { ctx.waitUntil(Promise.resolve(pr).catch(() => {}).then(() => env.DB.klar?.()).catch(e => console.warn('bakgrund: kunde inte spara', String(e?.message || e)))); } catch { /* ok */ } };
     // ett syskon har ingen egen telefon i appen: pushen går till huvudklientens (förälderns) telefon
     // antal = familjens olästa notiser, blir siffran på appikonen (Carl 2026-12-07)
     const olastaCache = {};
@@ -2717,4 +2736,29 @@ export default {
   },
   // var 15:e minut: påminnelser inför passen
   async scheduled(ev, env, ctx) { ctx.waitUntil(paminnelser(env)); },
+};
+
+// Runt varje anrop: lagringen (D1, se lagring() överst) och, när svaret är klart, att alla skrivningar har gått in
+// i D1 (d1kv samlar dem till en transaktion). Gick det inte svarar vi med ett fel i stället för ett «ok» som inte
+// sparades. Skrivningarna skickas även när anropet kastar ett fel, som med KV där varje skrivning gick in direkt.
+export default {
+  async fetch(req, env, ctx) {
+    env = lagring(env);
+    let ut;
+    try { ut = await API.fetch(req, env, ctx); } finally {
+      try { await env.DB.klar?.(); } catch (e) {
+        console.error('lagringen: kunde inte spara', String(e?.message || e));
+        ut = fel('kunde inte spara just nu, försök igen om en stund', 503);
+      }
+    }
+    return ut;
+  },
+  // var 15:e minut: påminnelserna, och en gång i timmen städning av utgångna nycklar i D1 (KV gjorde det själv)
+  async scheduled(ev, env, ctx) {
+    env = lagring(env);
+    const stada = env.DB.stada && new Date(ev?.scheduledTime || Date.now()).getUTCMinutes() < 15;
+    ctx.waitUntil((async () => {
+      try { await Promise.all([paminnelser(env), stada ? env.DB.stada() : null]); } finally { await env.DB.klar?.(); }
+    })());
+  },
 };
