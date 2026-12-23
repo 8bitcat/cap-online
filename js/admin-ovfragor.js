@@ -173,7 +173,7 @@ function huvud() {
     <div class="eyebrow">Övningsbanken</div><h1 style="margin:0">Ändra övningarna</h1>
     <p class="small muted">Ändra en övning, lägg till nya, ta bort och koppla filmer. Det du sparar gäller direkt när du planerar och kör pass.</p>
     <p class="small" style="margin:6px 0 0"><b>${ov.length}</b> övningar · ${andrade} ändrade eller nya</p>
-    <div class="chips">${flik('lista', 'Övningarna')}${flik('ny', '+ Ny övning')}${flik('passen', 'Från passen')}${flik('allmant', 'Allmänna frågor')}</div>
+    <div class="chips">${flik('lista', 'Övningarna')}${flik('ny', '+ Ny övning')}${flik('allmant', 'Allmänna frågor')}</div>
   </section>`;
 }
 
