@@ -871,7 +871,7 @@ function renBlock(b) {
 const slaIhop = (nya, gamla) => [...nya, ...(gamla || []).filter(g => g.id && !nya.some(n => n.id === g.id))];
 function behallMedia(plan, gammal) {
   if (!gammal?.block) return plan;
-  for (const b of plan.block) { const g = gammal.block.find(x => x.id === b.id); if (g) b.media = slaIhop(b.media, g.media); }
+  for (const b of plan.block) { const g = gammal.block.find(x => x.id === b.id); if (g) { b.media = slaIhop(b.media, g.media); b.ovningId = b.ovningId || g.ovningId || ''; } }
   plan.media = slaIhop(plan.media, gammal.media);
   return plan;
 }
@@ -923,32 +923,69 @@ async function taBortInspelning(env, plan, mid) {
   }
   return !!(iPlan || m);
 }
-async function ovningarFranPassen(env) {
-  const planer = await hamtaAlla(env, 'plan:');
-  const grupper = new Map(), ute = { samtal: 0, anteckning: 0, tomma: 0 };
-  const klar = b => !!(b.klar || b.tider?.length || b.resultat || b.media?.length || b.film || String(b.kommentar || '').trim());
+// Hur ofta varje övning använts (Haris 2026-12-23). Bara moment med ett övnings-id räknas, aldrig på namnet: en övning
+// byter aldrig id när den döps om, och ett moment med egen rubrik behåller sin koppling. Moment utan id listas för sig så
+// att Haris kan välja koppling; ingenting skapas eller slås ihop av sig självt. Genomfört = avbockat, tid, resultat,
+// inspelning eller film, även sådant som lagts till i efterhand. En kommentar räcker inte.
+const arGenomfort = b => !!(b.klar || b.tider?.length || b.resultat || b.media?.length || b.film);
+const arRubrik = namn => /^dagens moment\b/i.test(namn);
+async function ovningsAnvandning(env) {
+  const planer = await planerMedMedia(env, await hamtaAlla(env, 'plan:'));
+  const kopplade = new Map(), okopplade = new Map(), ute = { samtal: 0, anteckning: 0, tomma: 0 };
   for (const pl of planer) for (const b of pl.block || []) {
     const namn = String(b.titel || '').trim();
     if (b.typ === 'samtal') { ute.samtal++; continue; }
     if (b.typ === 'text') { ute.anteckning++; continue; }
-    if (!namn) { ute.tomma++; continue; }
-    const nyckel = b.ovningId ? `bank:${b.ovningId}` : `namn:${namn.toLowerCase()}`;
-    const g = grupper.get(nyckel) || { nyckel, forekomster: 0, genomforda: 0, senast: '', block: null, namn: new Set() };
-    g.forekomster++; if (klar(b)) g.genomforda++;
-    const nar = `${pl.datum || ''}|${pl.uppdaterad || ''}`;
-    if (nar >= g.senast) { g.senast = nar; g.block = b; }
-    g.namn.add(namn); grupper.set(nyckel, g);
+    if (!b.ovningId && !namn) { ute.tomma++; continue; }
+    const karta = b.ovningId ? kopplade : okopplade, nyckel = b.ovningId || namn.toLowerCase();
+    const g = karta.get(nyckel) || { namn, forekomster: 0, genomforda: 0, senast: '', rubriker: new Set(), moment: [] };
+    g.forekomster++; if (arGenomfort(b)) g.genomforda++;
+    if (String(pl.datum || '') >= g.senast) { g.senast = String(pl.datum || ''); g.namn = namn; }
+    g.rubriker.add(namn);
+    if (!b.ovningId) g.moment.push({ planId: pl.id, blockId: b.id, datum: pl.datum, barn: pl.barn, genomfort: arGenomfort(b) });
+    karta.set(nyckel, g);
   }
-  const hex = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 5).map(x => x.toString(16).padStart(2, '0')).join('');
-  const ovningar = [];
-  for (const g of grupper.values()) {
-    const b = g.block, bank = g.nyckel.startsWith('bank:');
-    ovningar.push({ id: bank ? g.nyckel.slice(5) : `au${await hex(g.nyckel)}`, kalla: bank ? 'bank' : 'passen', namn: String(b.titel).trim(),
-      kategorier: b.kategorier || [], minuter: b.minuter || 0, desc: b.desc || '', typ: b.typ,
-      forekomster: g.forekomster, genomforda: g.genomforda, senast: g.senast.split('|')[0], stavningar: [...g.namn].sort() });
+  const ordna = (a, c) => c.genomforda - a.genomforda || c.forekomster - a.forekomster || a.namn.localeCompare(c.namn, 'sv');
+  const rad = g => ({ namn: g.namn, forekomster: g.forekomster, genomforda: g.genomforda, senast: g.senast, rubriker: [...g.rubriker].filter(Boolean).sort() });
+  return { ok: true, pass: planer.length, uteslutna: ute,
+    ovningar: [...kopplade].map(([id, g]) => ({ id, ...rad(g) })).sort(ordna),
+    okopplade: [...okopplade.values()].map(g => ({ ...rad(g), rubrik: arRubrik(g.namn), moment: g.moment })).sort(ordna) };
+}
+// Kopplar moment till övningar efter Haris godkännande. Bara övnings-id sätts, och bara där det saknas. Allt annat i passet
+// lämnas orört. Vad som sattes sparas (ovk:<id>), så att just den kopplingen kan ångras.
+async function kopplaMoment(env, kopplingar) {
+  const giltig = (kopplingar || []).slice(0, 500).filter(k => /^[a-z0-9-]{1,40}$/.test(String(k.ovningId || '')));
+  const satta = [];
+  for (const planId of new Set(giltig.map(k => String(k.planId)))) {
+    const pl = await env.DB.get(`plan:${planId}`, 'json');
+    if (!pl) continue;
+    let andrad = false;
+    for (const k of giltig.filter(x => String(x.planId) === planId)) {
+      const b = pl.block.find(x => x.id === k.blockId);
+      if (!b || b.ovningId) continue;
+      b.ovningId = k.ovningId; andrad = true; satta.push({ planId, blockId: b.id, ovningId: k.ovningId });
+    }
+    if (andrad) await env.DB.put(`plan:${planId}`, JSON.stringify(pl));
   }
-  ovningar.sort((a, c) => c.genomforda - a.genomforda || c.forekomster - a.forekomster || a.namn.localeCompare(c.namn, 'sv'));
-  return { ok: true, ovningar, uteslutna: ute, pass: planer.length };
+  const angraId = nyttId('k');
+  await env.DB.put(`ovk:${angraId}`, JSON.stringify({ t: nu(), satta }));
+  return { ok: true, antal: satta.length, angraId };
+}
+async function angraKoppling(env, angraId) {
+  const logg = await env.DB.get(`ovk:${angraId}`, 'json');
+  if (!logg) return null;
+  let antal = 0;
+  for (const planId of new Set(logg.satta.map(k => k.planId))) {
+    const pl = await env.DB.get(`plan:${planId}`, 'json');
+    if (!pl) continue;
+    for (const k of logg.satta.filter(x => x.planId === planId)) {
+      const b = pl.block.find(x => x.id === k.blockId);
+      if (b && b.ovningId === k.ovningId) { b.ovningId = ''; antal++; }
+    }
+    await env.DB.put(`plan:${planId}`, JSON.stringify(pl));
+  }
+  await env.DB.delete(`ovk:${angraId}`);
+  return { ok: true, antal };
 }
 async function planerMedMedia(env, planer) {
   const uids = [...new Set(planer.map(x => x.uid).filter(Boolean))];
@@ -2409,7 +2446,8 @@ const API = {
         const d = await json(); if (!d) return fel('trasig JSON');
         const block = (Array.isArray(d.block) ? d.block : []).slice(0, 20).map(b => ({
           typ: ['ovning', 'film', 'tid', 'samtal', 'text', 'bedomning'].includes(b.typ) ? b.typ : 'ovning', titel: ren(b.titel, 80), desc: ren(b.desc, 400),
-          minuter: Math.max(0, Math.min(120, Math.round(+b.minuter || 0))), kategorier: BLOCK_KATEGORIER.filter(k => Array.isArray(b.kategorier) && b.kategorier.includes(k)) }));
+          minuter: Math.max(0, Math.min(120, Math.round(+b.minuter || 0))), kategorier: BLOCK_KATEGORIER.filter(k => Array.isArray(b.kategorier) && b.kategorier.includes(k)),
+          ovningId: ren(b.ovningId, 40) }));
         if (!block.length) { await env.DB.delete('config:passmall'); return svar({ ok: true, mall: null }); }
         const mall = { block, uppdaterad: nu() };
         await env.DB.put('config:passmall', JSON.stringify(mall));
@@ -2477,12 +2515,16 @@ const API = {
       // Övningsbanken (Carl 2026-11-25: "ett ställe där Haris kan lägga upp nya och ta bort övningar … och lägga till
       // filmer till övningarna"). Grunden är data/ovningsbank.json i appen; här ligger det Haris ändrat eller lagt till
       // (obank:<id>, hela övningen) och de han tagit bort (obank:borta). Appen lägger ihop dem.
-      // Övningsbanken fylls på ur passen (Haris 2026-12-18, punkt 4 steg 1). Bara läsning: inget i passen, bedömningarna eller
-      // filmerna ändras. Moment som valts ur banken räknas på sitt bank-id. Övriga grupperas på namnet (utan skillnad på
-      // stora och små bokstäver, utan mellanslag före och efter) och får ett fast id av namnet. Samtal, anteckningar och
-      // moment utan namn räknas inte som övningar. "Genomfört" = momentet har bockats av eller har tid, resultat,
-      // inspelning eller kommentar. Räknaren räknas om ur passen varje gång, så ett omsparat pass ökar den aldrig.
-      if (p === '/admin/ovningsbank/fran-passen' && req.method === 'GET') return svar(await ovningarFranPassen(env));
+      if (p === '/admin/ovningsbank/anvandning' && req.method === 'GET') return svar(await ovningsAnvandning(env));
+      if (p === '/admin/ovningsbank/koppla' && req.method === 'POST') {
+        const d = await json(); if (!d) return fel('trasig JSON');
+        return svar(await kopplaMoment(env, d.kopplingar));
+      }
+      if (p === '/admin/ovningsbank/koppla/angra' && req.method === 'POST') {
+        const d = await json(); if (!d) return fel('trasig JSON');
+        const r = await angraKoppling(env, ren(d.angraId, 40));
+        return r ? svar(r) : fel('kopplingen finns inte', 404);
+      }
       if (p === '/admin/ovningsbank' && req.method === 'GET') {
         const [ovningar, borta] = await Promise.all([hamtaAllaMedId(env, 'obank:o:'), env.DB.get('obank:borta', 'json')]);
         return svar({ ok: true, ovningar, borta: borta || [] });

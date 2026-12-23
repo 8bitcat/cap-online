@@ -1,78 +1,116 @@
-// Övningsbanken fylls på ur passen (punkt 4, steg 1): namn utan skillnad på stora och små bokstäver, fasta id, räknare på
-// genomförda moment, samtal/anteckning/tomma utesluts, banken och passen orörda. Kör mot wrangler dev (ADMIN_LOSEN testlosen,
-// TEST_LAGE 1) på API (standard 8792) och python tools/serve.py 8812. Bilder i UT (standard .capai-ut).
+// Användningsräknaren (punkt 4, steg 1): fasta id oberoende av namnet, kopplingen följer med vid kopiering, inget skapas
+// eller slås ihop efter namn, en kommentar räknas inte, dokumentation i efterhand räknas, koppling kan ångras.
+// Kör mot wrangler dev -c wrangler.test.toml (ADMIN_LOSEN testlosen, ADMIN_EPOST haris@test.se, TEST_LAGE 1) på API och
+// python tools/serve.py på BASE. Testservern ska vara tom eller får tömmas: alla pass och testklienter tas bort.
 const { chromium, devices } = require('playwright');
 const path = require('path');
-const base = process.env.BASE || 'http://127.0.0.1:8812/', API = process.env.API || 'http://127.0.0.1:8792';
+const base = process.env.BASE || 'http://127.0.0.1:8826/', API = process.env.API || 'http://127.0.0.1:8797';
 const UT = process.env.UT || path.join(__dirname, '..', '.capai-ut');
+if (!/127\.0\.0\.1|localhost/.test(API)) { console.error('Bara mot en lokal testserver.'); process.exit(2); }
 (async () => {
   const b = await chromium.launch({ channel: 'chrome' });
   let fel = 0; const errs = [];
-  const koll = (n, ok, extra = '') => { console.log(`${ok ? '✓' : '✗'} ${n}${extra ? ` | ${extra}` : ''}`); if (!ok) fel++; };
+  const koll = (n, ok, x = '') => { console.log(`${ok ? '✓' : '✗'} ${n}${x ? ` | ${x}` : ''}`); if (!ok) fel++; };
   const ctx = await b.newContext({ ...devices['iPhone 13'], locale: 'sv-SE' });
   await ctx.addInitScript(api => { try { localStorage.setItem('cap_api', api); } catch { /* ok */ } }, API);
   await ctx.route(/itunes\.apple\.com/, r => r.fulfill({ contentType: 'application/json', body: '{"resultCount":0,"results":[]}' }));
-  const a = await ctx.newPage(); a.on('pageerror', e => errs.push(e.message));
-  await a.goto(base + 'index.html#/login', { waitUntil: 'load' });
-  await a.click('#anv-lage');
-  for (let i = 0; i < 4 && !/admin\/(idag|klienter)/.test(a.url()); i++) { await a.fill('#anv', 'haris@test.se'); await a.fill('#losen', 'testlosen'); await a.click('form button[type=submit]'); await a.waitForTimeout(1500); }
+  const a = await ctx.newPage(); a.on('pageerror', e => errs.push(e.message)); a.on('dialog', d => d.accept());
+  const ga = async h => { await a.goto(base + 'index.html#' + h, { waitUntil: 'commit' }); await a.waitForTimeout(1500); };
+  await ga('/login'); await a.click('#anv-lage');
+  for (let i = 0; i < 4 && !/admin\/(idag|klienter)/.test(a.url()); i++) { await a.fill('#anv', 'haris@test.se'); await a.fill('#losen', 'testlosen'); await a.click('form button[type=submit]'); await a.waitForTimeout(2000); }
   const tok = await a.evaluate(() => JSON.parse(localStorage.getItem('caponline.v3') || '{}').admin);
   const adm = (m, p, d) => fetch(API + p, { method: m, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: d ? JSON.stringify(d) : undefined }).then(r => r.json());
-  for (const k of (await adm('GET', '/admin/klienter')).klienter.filter(x => x.telefon === '+46704445599')) await adm('DELETE', `/admin/klient/${k.id}`);
-  for (const p of (await adm('GET', '/admin/planer')).planer.filter(x => x.titel.startsWith('OB '))) await adm('DELETE', `/admin/plan/${p.id}`);
-  const kid = (await adm('POST', '/admin/klient', { foralder: 'Sara', telefon: '070-444 55 99', barn: 'Ture', efternamn: 'Bankprov', fodd: 2016, position: 'anf' })).klient.id;
-  const blk = (id, titel, typ, extra = {}) => ({ id, typ, titel, minuter: 6, kategorier: ['Teknik'], ...extra });
+
+  // rent bord
+  for (const p of (await adm('GET', '/admin/planer')).planer) await adm('DELETE', `/admin/plan/${p.id}`);
+  for (const k of (await adm('GET', '/admin/klienter')).klienter) await adm('DELETE', `/admin/klient/${k.id}`);
+  const bank0 = await adm('GET', '/admin/ovningsbank');
+  for (const id of Object.keys(bank0.ovningar)) await adm('DELETE', `/admin/ovningsbank/${id}?egen=1`);
+  await adm('PUT', '/admin/config/passmall', { block: [] });
+
+  const klient = async (barn, tel) => (await adm('POST', '/admin/klient', { foralder: 'Test', telefon: tel, barn, efternamn: 'Prov', fodd: 2016, position: 'anf' })).klient.id;
+  const kid = await klient('Ture', '070-444 55 01'), kid2 = await klient('Maja', '070-444 55 02');
+  const blk = (id, titel, typ = 'ovning', extra = {}) => ({ id, typ, titel, minuter: 6, kategorier: ['Teknik'], ...extra });
+  const OV = 'nprov123';
+  await adm('PUT', `/admin/ovningsbank/${OV}`, { namn: 'Konbana', egen: true });
   const p1 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Ture', titel: 'OB 1', datum: '2026-12-10', delad: true, block: [
-    blk('k1aaaa', 'Konbana', 'bedomning', { klar: true, minuter: 8, desc: 'Fem koner', kategorier: ['Teknik', 'Koordination'] }),
-    blk('k2aaaa', ' konbana ', 'ovning', { klar: true }), blk('k3aaaa', 'KONBANA', 'ovning'),
-    blk('s1aaaa', 'Inledande samtal', 'samtal', { klar: true }), blk('t1aaaa', 'Anteckning', 'text', { kommentar: 'x' }), blk('e1aaaa', '   ', 'ovning'),
-    blk('u1aaaa', 'Bollkänsla och första driv', 'ovning', { klar: true, ovningId: 'ub1' }),
-    blk('n1aaaa', 'Bollkänsla och första driv', 'ovning', { klar: true }) ] })).plan;
-  const p2 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Ture', titel: 'OB 2', datum: '2026-12-17', delad: true, block: [
-    blk('k1bbbb', 'Konbana', 'bedomning', { klar: true, minuter: 9 }), blk('u1bbbb', 'Bollkänsla och första driv', 'ovning', { ovningId: 'ub1' }), blk('f1bbbb', 'Frisparkar', 'ovning') ] })).plan;
-  const fore = JSON.stringify([(await adm('GET', `/admin/plan/${p1.id}`)).plan, (await adm('GET', `/admin/plan/${p2.id}`)).plan]);
-  const bankFore = JSON.stringify(await adm('GET', '/admin/ovningsbank'));
-  const hamta = async () => { const r = await adm('GET', '/admin/ovningsbank/fran-passen'); return { r, per: n => r.ovningar.find(o => o.namn.toLowerCase().trim() === n && o.kalla === 'passen'), bank: id => r.ovningar.find(o => o.id === id) }; };
-  let h = await hamta();
-  const mine = h.r.ovningar.filter(o => ['konbana', 'frisparkar'].includes(o.namn.toLowerCase().trim()) || o.id === 'ub1' || /bollkänsla/i.test(o.namn));
-  const kon = h.per('konbana');
-  koll('«Konbana», «konbana» och «KONBANA» med mellanslag blir en övning', mine.filter(o => o.namn.toLowerCase().trim() === 'konbana').length === 1 && kon.forekomster === 4 && kon.stavningar.length === 3, JSON.stringify(kon.stavningar));
-  koll('räknaren räknar bara genomförda moment (3 av 4)', kon.genomforda === 3, `${kon.genomforda}/${kon.forekomster}`);
-  koll('namn, kategorier, tid och beskrivning kommer från senaste momentet', kon.namn === 'Konbana' && kon.minuter === 9 && kon.kategorier.join() === 'Teknik', JSON.stringify({ n: kon.namn, m: kon.minuter, k: kon.kategorier }));
-  koll('bankövningen ub1 behåller sitt id och räknas på id', h.bank('ub1')?.kalla === 'bank' && h.bank('ub1').forekomster === 2 && h.bank('ub1').genomforda === 1);
-  const lik = h.per('bollkänsla och första driv');
-  koll('moment med samma namn som en bankövning men utan id hålls separat', lik && lik.id !== 'ub1' && lik.forekomster === 1 && lik.genomforda === 1);
-  koll('övning som bara är planerad räknas som 0 genomförda', h.per('frisparkar').genomforda === 0 && h.per('frisparkar').forekomster === 1);
-  koll('samtal, anteckningar och tomma moment räknas inte som övningar', h.r.uteslutna.samtal === 1 && h.r.uteslutna.anteckning === 1 && h.r.uteslutna.tomma === 1 && !h.r.ovningar.some(o => /samtal|anteckning/i.test(o.namn)), JSON.stringify(h.r.uteslutna));
-  const idFore = kon.id;
-  // spara om passen flera gånger: räknare och id ska vara desamma
-  let ok = true;
-  for (let i = 1; i <= 5; i++) { const pp = (await adm('GET', `/admin/plan/${p1.id}`)).plan; await adm('PUT', `/admin/plan/${p1.id}`, { ...pp, anteckning: `v${i}` }); const k2 = (await hamta()).per('konbana'); ok = ok && k2.genomforda === 3 && k2.forekomster === 4 && k2.id === idFore; }
-  koll('5 omsparningar: räknare och fast id oförändrade', ok, idFore);
-  // nytt genomfört moment ökar med exakt ett
-  const pp = (await adm('GET', `/admin/plan/${p2.id}`)).plan;
-  await adm('PUT', `/admin/plan/${p2.id}`, { ...pp, block: pp.block.map(x => x.id === 'f1bbbb' ? { ...x, klar: true } : x) });
-  await adm('PUT', `/admin/plan/${p2.id}`, { ...(await adm('GET', `/admin/plan/${p2.id}`)).plan });
-  koll('ett nytt genomfört moment ger +1 (och bara en gång)', (await hamta()).per('frisparkar').genomforda === 1);
-  // läsning ändrar inget
-  await adm('PUT', `/admin/plan/${p2.id}`, { ...(await adm('GET', `/admin/plan/${p2.id}`)).plan, block: pp.block });
-  const efter = JSON.stringify([(await adm('GET', `/admin/plan/${p1.id}`)).plan, (await adm('GET', `/admin/plan/${p2.id}`)).plan]);
-  const strip = t => JSON.parse(t).map(p => ({ ...p, uppdaterad: 0, anteckning: '' }));
-  koll('passens block, bedömningar och inspelningar oförändrade', JSON.stringify(strip(fore)) === JSON.stringify(strip(efter)));
-  koll('övningsbanken själv är oförändrad', JSON.stringify(await adm('GET', '/admin/ovningsbank')) === bankFore);
+    blk('k1aaaa', 'Konbana', 'bedomning', { klar: true, ovningId: OV }),
+    blk('k2aaaa', 'Konbana extra snabb', 'ovning', { klar: true, ovningId: OV }),
+    blk('k3aaaa', 'Konbana', 'ovning', { klar: true }),
+    blk('d1aaaa', 'Dagens moment', 'film', { klar: true }),
+    blk('c1aaaa', 'Bara kommentar', 'ovning', { kommentar: 'Bra jobbat' }),
+    blk('m1aaaa', 'Film i efterhand'), blk('r1aaaa', 'Bedömning i efterhand', 'bedomning'),
+    blk('s1aaaa', 'Inledande samtal', 'samtal', { klar: true }) ] })).plan;
+  const rakna = () => adm('GET', '/admin/ovningsbank/anvandning');
+  const ov = (r, id = OV) => r.ovningar.find(o => o.id === id);
+  const lost = (r, n) => r.okopplade.find(o => o.namn === n);
+
+  let r = await rakna();
+  koll('räknas på id: egen rubrik på ett kopplat moment hör till samma övning', ov(r).forekomster === 2 && ov(r).genomforda === 2 && r.ovningar.length === 1, JSON.stringify(ov(r).rubriker));
+  koll('samma namn utan id slås inte ihop automatiskt', lost(r, 'Konbana')?.forekomster === 1);
+  koll('inga övningar skapas av sig själva', Object.keys((await adm('GET', '/admin/ovningsbank')).ovningar).join() === OV);
+  koll('«Dagens moment» markeras som allmän rubrik', lost(r, 'Dagens moment')?.rubrik === true);
+  koll('en kommentar räcker inte', lost(r, 'Bara kommentar').genomforda === 0);
+  await adm('POST', `/admin/plan/${p1.id}/svar`, { text: 'Hej', blockId: 'c1aaaa' });
+  koll('inte heller en kommentar i tråden', lost(await rakna(), 'Bara kommentar').genomforda === 0);
+
+  // dokumentation i efterhand
+  koll('före efterhand: 0 genomförda', lost(r, 'Film i efterhand').genomforda === 0 && lost(r, 'Bedömning i efterhand').genomforda === 0);
+  const med = await adm('POST', `/admin/klient/${kid}/media`, { id: 'efter1', typ: 'video', url: 'https://cap-api.8bitcat.io/film/prov.mp4', planId: p1.id, blockId: 'm1aaaa' });
+  const bed = await adm('POST', `/admin/klient/${kid}/bedomning`, { namn: 'Sprint', varv: [3.1, 3.3], planId: p1.id, blockId: 'r1aaaa' });
+  r = await rakna();
+  koll('film som lagts till i efterhand räknas', med.ok && lost(r, 'Film i efterhand').genomforda === 1);
+  koll('bedömning som lagts till i efterhand räknas', bed.ok && lost(r, 'Bedömning i efterhand').genomforda === 1);
+
+  // döp om i banken
+  await adm('PUT', `/admin/ovningsbank/${OV}`, { namn: 'Slalom med boll', egen: true });
+  r = await rakna();
+  koll('omdöpt i banken: samma id, samma historik', ov(r).forekomster === 2 && ov(r).genomforda === 2);
+  const hamta = async id => (await adm('GET', `/admin/plan/${id}`)).plan;
+  koll('omdöpt i banken: passens rubriker och koppling orörda', (await hamta(p1.id)).block.slice(0, 2).map(x => `${x.titel}/${x.ovningId}`).join() === `Konbana/${OV},Konbana extra snabb/${OV}`);
+
+  // rubriken ändras i passet, i appen
+  await ga(`/admin/pass/${p1.id}`);
+  await a.click('.blockhuvud[data-i="0"]'); await a.fill('.blockrad[data-i="0"] [data-b=titel]', 'Ture egen variant');
+  await a.click('.mall-val summary'); await a.click('[data-action=pass-spara-mall]'); await a.waitForTimeout(1500);
+  const mall = (await adm('GET', '/admin/config/passmall')).mall;
+  koll('standardmallen behåller övnings-id', mall?.block[0]?.ovningId === OV, mall?.block[0]?.titel);
+  await a.click('.fler-spelare summary'); await a.check(`input[name=fler][value="${kid2}"]`);
+  await a.click('form#passform button[type=submit]'); await a.waitForTimeout(3000);
+  const s1 = await hamta(p1.id);
+  koll('ändrad rubrik i passet: kopplingen bevaras', s1.block[0].titel === 'Ture egen variant' && s1.block[0].ovningId === OV);
+  koll('ändrad rubrik skapar ingen ny övning', Object.keys((await adm('GET', '/admin/ovningsbank')).ovningar).join() === OV);
+  const kopia = (await adm('GET', '/admin/planer')).planer.find(p => p.uid === kid2);
+  koll('kopia till en annan spelare får med övnings-id', kopia?.block[0]?.ovningId === OV && kopia.block[1].ovningId === OV);
+  const nytt = (await adm('POST', '/admin/plan', { uid: kid2, barn: 'Maja', titel: 'Ur mallen', datum: '2026-12-20', block: mall.block })).plan;
+  koll('nytt pass ur mallen får med övnings-id', nytt.block[0].ovningId === OV);
+
+  // gammal app sparar utan id, och flera omsparningar
+  const fore = ov(await rakna());
+  for (let i = 0; i < 5; i++) { const p = await hamta(p1.id); await adm('PUT', `/admin/plan/${p1.id}`, { ...p, block: p.block.map(({ ovningId, ...x }) => x) }); }
+  const efter = ov(await rakna());
+  koll('sparat utan id (gammal version): kopplingen tappas inte', (await hamta(p1.id)).block[0].ovningId === OV);
+  koll('5 omsparningar ökar inte räknaren', fore.forekomster === efter.forekomster && fore.genomforda === efter.genomforda, `${efter.genomforda}/${efter.forekomster}`);
+
+  // koppla efter godkännande, och ångra
+  const utanTid = p => JSON.stringify({ ...p, uppdaterad: 0 });
+  const innan = utanTid(await hamta(p1.id)), bedInnan = JSON.stringify((await adm('GET', `/admin/klient/${kid}`)).bedomningar);
+  const k = await adm('POST', '/admin/ovningsbank/koppla', { kopplingar: [
+    { planId: p1.id, blockId: 'k3aaaa', ovningId: OV }, { planId: p1.id, blockId: 'r1aaaa', ovningId: OV }, { planId: p1.id, blockId: 'k1aaaa', ovningId: 'annan' }] });
+  const kopplat = await hamta(p1.id);
+  koll('koppling sätter bara id där det saknas', k.antal === 2 && kopplat.block[0].ovningId === OV && kopplat.block[2].ovningId === OV, `${k.antal} satta`);
+  const nollad = { ...kopplat, block: kopplat.block.map(x => ['k3aaaa', 'r1aaaa'].includes(x.id) ? { ...x, ovningId: '' } : x) };
+  koll('koppling ändrar inget annat i passet', utanTid(nollad) === innan);
+  koll('bedömningarna är oförändrade', JSON.stringify((await adm('GET', `/admin/klient/${kid}`)).bedomningar) === bedInnan);
+  const an = await adm('POST', '/admin/ovningsbank/koppla/angra', { angraId: k.angraId });
+  koll('ångra ger exakt passet som före', an.antal === 2 && utanTid(await hamta(p1.id)) === innan);
+
   // bilder
-  await a.goto(base + 'index.html#/admin/fragor', { waitUntil: 'load' });
-  await a.waitForSelector('[data-flik=passen]', { timeout: 15000 }); await a.click('[data-flik=passen]');
-  await a.waitForSelector('li.panel', { timeout: 15000 });
-  await a.fill('#ovfSok', 'konbana'); await a.waitForTimeout(500);
-  await a.screenshot({ path: path.join(UT, 'ovbank-1-konbana.png'), fullPage: true });
-  await a.fill('#ovfSok', ''); await a.waitForTimeout(500);
-  await a.screenshot({ path: path.join(UT, 'ovbank-2-alla.png'), fullPage: true });
+  await ga('/admin/fragor'); await a.click('.chip[data-flik=anvandning]'); await a.waitForSelector('li.panel', { timeout: 15000 });
   const txt = await a.evaluate(() => document.body.innerText);
-  koll('sidan visar räknare, banken-markering och separat-text', /genomförda/.test(txt) && /Ur övningsbanken/.test(txt) && /hålls separat/.test(txt));
-  await a.goto(base + 'index.html#/admin/fragor', { waitUntil: 'load' }); await a.waitForSelector('.chip[data-flik=lista]'); await a.screenshot({ path: path.join(UT, 'ovbank-3-banken-som-forut.png') });
+  koll('sidan visar kopplade, inte kopplade och allmän rubrik', /Slalom med boll/.test(txt) && /Inte kopplade/.test(txt) && /Allmän rubrik/.test(txt));
+  await a.screenshot({ path: path.join(UT, 'ovbank-anvandning.png'), fullPage: true });
   koll('inga sidfel', errs.length === 0, errs.join(' | '));
-  await adm('DELETE', `/admin/plan/${p1.id}`); await adm('DELETE', `/admin/plan/${p2.id}`); await adm('DELETE', `/admin/klient/${kid}`);
   await b.close();
   console.log(fel ? `\n${fel} FEL` : '\nAlla prov godkända'); process.exit(fel ? 1 : 0);
-})();
+})().catch(e => { console.error('TESTFEL', e.message); process.exit(1); });

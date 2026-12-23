@@ -585,7 +585,7 @@ export async function passAction(action, el, e) {
   }
   if (action === 'pass-spara-mall') {
     const p = lasForm();
-    const block = p.block.map(({ typ, titel, desc, minuter, kategorier }) => ({ typ, titel, desc, minuter, kategorier }));
+    const block = p.block.map(({ typ, titel, desc, minuter, kategorier, ovningId }) => ({ typ, titel, desc, minuter, kategorier, ovningId }));
     const r = await api.admin.put('/admin/config/passmall', { block });
     if (r.ok) st.mall = r.mall; toast(r.ok ? 'Standardmallen är sparad. Nya pass börjar med de här blocken.' : `Gick inte: ${r.fel}`); return true;
   }
