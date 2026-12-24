@@ -31,7 +31,7 @@ function satt(r) {
 }
 export const blockRensa = () => { agt = { block: [], kopta: [] }; try { localStorage.removeItem(LS); } catch { /* ok */ } };
 // anropas när /mina hämtats
-export function blockFranMina(m) { if (m && Array.isArray(m.block)) satt(m); }
+export function blockFranMina(m) { if (m && Array.isArray(m.block)) { satt(m); setTimeout(hamtaTappade, 0); } }
 // Låsen gäller bara i appar som kan köpa (från 1.3). Äldre appar och webben har stigen öppen som förut.
 export const harBlock = id => !butikFinns() || !id || id === 'gratis' || agt.block.includes(id) || agt.block.includes('plus');
 export const koptBlock = id => agt.kopta.includes(id) || BLOCK.find(b => b.id === id)?.ger.every(g => agt.block.includes(g));
@@ -49,7 +49,7 @@ export const blockKop = id => BLOCK.filter(b => b.ger.includes(id)).sort((a, b) 
 // ---------- Apple ----------
 const plugin = () => { try { const C = window.Capacitor; return C?.isNativePlatform?.() && C.isPluginAvailable?.('NativePurchases') ? C.Plugins.NativePurchases : null; } catch { return null; } };
 export const butikFinns = () => !!plugin();
-let priser = null, hamtarPriser = false;
+let priser = null, hamtarPriser = false, prisForsok = 0;
 async function hamtaPriser() {
   const P = plugin();
   if (!P || priser || hamtarPriser) return priser;
@@ -58,13 +58,18 @@ async function hamtaPriser() {
     const r = await P.getProducts({ productIdentifiers: BLOCK.map(b => sku(b.id)), productType: 'inapp' });
     const m = {};
     for (const x of r?.products || []) if (x?.identifier) m[x.identifier] = String(x.priceString || '');
+    if (!Object.keys(m).length) throw new Error('inga produkter');
     priser = m;
-  } catch { priser = {}; } finally { hamtarPriser = false; }
+  } catch {
+    // ingen kontakt med App Store: försök igen tills priserna kommer, och rita då om sidan (köpkollen 2026-12-24)
+    setTimeout(() => { hamtarPriser = false; hamtaPriser().then(p => { if (p) document.dispatchEvent(new CustomEvent('cap:block')); }); }, Math.min(60000, 2000 * 2 ** prisForsok++));
+    return null;
+  }
+  hamtarPriser = false;
   return priser;
 }
-const prisText = b => priser?.[sku(b.id)] || kr(b.pris);
 // Apple svarade men har inte produkten (t.ex. ännu inte godkänd i App Store) – visa ingen köpknapp som inte går att använda
-const saljsInte = b => !!priser && Object.keys(priser).length > 0 && !priser[sku(b.id)];
+const saljsInte = b => !!priser && !priser[sku(b.id)];
 
 async function skicka(tx) {
   if (!tx?.jwsRepresentation) return { ok: false, fel: 'Apple skickade inget kvitto' };
@@ -81,11 +86,12 @@ async function kopa(id) {
   try {
     const tx = await P.purchaseProduct({ productIdentifier: sku(id), productType: 'inapp', quantity: 1, isConsumable: false });
     const r = await skicka(tx);
-    return r.ok ? { ok: true, b } : { ok: false, fel: r.fel };
+    return r.ok ? { ok: true, b } : { ok: false, fel: r.status === 409 || /annat CAP-konto/.test(r.fel || '') ? r.fel : 'Köpet är betalt, men CAP:s server svarade inte. Blocket öppnas av sig självt nästa gång ni öppnar appen. Ni betalar inte igen.' };
   } catch (e) {
     const msg = String(e?.message || e || '');
     if (/pending/i.test(msg)) return { ok: false, fel: 'Köpet väntar på att bli godkänt (Be om att köpa). Blocket öppnas när det är klart.' };
     if (/cancel/i.test(msg)) return { ok: false, avbrutet: true };
+    if (navigator.onLine === false || /network|internet|offline|NSURLError|connection|timed? ?out/i.test(msg)) return { ok: false, fel: 'Ingen kontakt med App Store. Kontrollera internet och tryck på Köp igen.' };
     return { ok: false, fel: 'Köpet gick inte igenom. Försök igen om en stund.' };
   } finally { upptagen = null; }
 }
@@ -105,6 +111,23 @@ async function aterstall({ tyst = false } = {}) {
     return { ok: true, n, fel };
   } catch { return { ok: false, fel: 'Det gick inte att återställa just nu.' }; }
 }
+// Betalda köp som aldrig nådde servern (nätet försvann, appen stängdes, utloggad när köpet godkändes) skickas in tyst,
+// en gång per start och konto, när /mina hämtats. Servern säger nej till köp som hör till ett annat CAP-konto.
+let tappadeFor = null;
+async function hamtaTappade() {
+  const P = plugin(), token = store.session?.token;
+  if (!P || !token || upptagen || tappadeFor === token) return;
+  tappadeFor = token;
+  try {
+    const r = await P.getPurchases({ productType: 'inapp', onlyCurrentEntitlements: true });
+    let n = 0;
+    for (const tx of r?.purchases || []) {
+      const b = BLOCK.find(x => sku(x.id) === tx?.productIdentifier);
+      if (b && !tx.revocationDate && !agt.kopta.includes(b.id) && (await skicka(tx)).ok) n++;
+    }
+    if (n) document.dispatchEvent(new CustomEvent('cap:block'));
+  } catch { tappadeFor = null; }
+}
 // Vid start i appen: köp som godkänns senare ("Be om att köpa") kommer som transactionUpdated
 let lyssnar = false;
 export function blockStart() {
@@ -121,7 +144,7 @@ export function blockInit(deps) { ui = deps; document.addEventListener('cap:bloc
 export function blockPage(valt) {
   const inloggad = !!store.session?.token;
   if (inloggad && !minaNu().hamtat) hamtaMina().then(ui.kvar());
-  if (butikFinns() && !priser) hamtaPriser().then(ui.kvar());
+  if (butikFinns() && !priser && !hamtarPriser) { const om = ui.kvar(); hamtaPriser().then(p => { if (p) om(); }); }
   const app = butikFinns();
   const kort = BLOCK.map(b => {
     const ag = koptBlock(b.id);
@@ -129,7 +152,8 @@ export function blockPage(valt) {
       <div class="block-rad"><span class="block-ikon" aria-hidden="true">${b.ikon}</span><div class="block-mitt"><b>${esc(b.namn)}</b><small>${esc(b.text)}</small></div></div>
       <div class="block-fot">${ag ? '<span class="inst-chip ja">✓ Ert</span>'
         : app && saljsInte(b) ? '<span class="small muted">Kommer snart</span>'
-        : app ? `<button class="btn grad" data-action="block-kop" data-id="${b.id}" ${upptagen ? 'disabled' : ''}>${upptagen === b.id ? 'Köper…' : `Köp ${esc(prisText(b))}`}</button>`
+        : app && !priser ? '<button class="btn grad" disabled>Hämtar priset…</button>'
+        : app ? `<button class="btn grad" data-action="block-kop" data-id="${b.id}" ${upptagen ? 'disabled' : ''}>${upptagen === b.id ? 'Köper…' : `Köp ${esc(priser[sku(b.id)])}`}</button>`
         : `<span class="small muted">${kr(b.pris)}</span>`}</div>
     </div>`;
   }).join('');
