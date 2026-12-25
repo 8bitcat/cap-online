@@ -855,6 +855,7 @@ function renBlock(b) {
     media: (Array.isArray(b.media) ? b.media : []).slice(0, 80).map(m => ({ id: ren(m.id, 24), typ: m.typ === 'audio' ? 'audio' : m.typ === 'image' ? 'image' : 'video', url: ren(m.url, 400), poster: ren(m.poster, 400), namn: ren(m.namn, 80), t: ren(m.t, 30), lokal: !!m.lokal })),
     kommentar: ren(b.kommentar, 600), klar: !!b.klar,
     ovningId: ren(b.ovningId, 40), // övningen i övningsbanken blocket kom från (filmklippet i kör-läget)
+    ...(b.nyKoppling ? { nyKoppling: true } : {}), // bara på väg in: Haris har tagit bort kopplingen (sparas inte)
   };
   // tid och bedömning kan tas på vilket block som helst (Haris 2026-12-16), så de sparas för alla typer.
   // bedNamn = vad som mäts: jämförelsen och statistiken går på det namnet, inte på blockets rubrik.
@@ -872,7 +873,7 @@ function renBlock(b) {
 const slaIhop = (nya, gamla) => [...nya, ...(gamla || []).filter(g => g.id && !nya.some(n => n.id === g.id))];
 function behallMedia(plan, gammal) {
   if (!gammal?.block) return plan;
-  for (const b of plan.block) { const g = gammal.block.find(x => x.id === b.id); if (g) { b.media = slaIhop(b.media, g.media); b.ovningId = b.ovningId || g.ovningId || ''; } }
+  for (const b of plan.block) { const g = gammal.block.find(x => x.id === b.id); if (g) { b.media = slaIhop(b.media, g.media); if (!b.nyKoppling) b.ovningId = b.ovningId || g.ovningId || ''; } }
   plan.media = slaIhop(plan.media, gammal.media);
   return plan;
 }
@@ -931,43 +932,24 @@ async function taBortInspelning(env, plan, mid) {
 const arGenomfort = b => !!(b.klar || b.tider?.length || b.resultat || b.media?.length || b.film);
 const normNamn = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
 // Allmänna rubriker är ingen övning (Haris 2026-12-23)
-const RUBRIKER = new Set(['dagens moment', 'dagens moment. avslut', 'avslut', 'stationsträning']);
+const RUBRIKER = new Set(['dagens moment', 'dagens moment. avslut', 'avslut', 'stationsträning', 'spel med moment']);
 const arRubrik = namn => RUBRIKER.has(normNamn(namn));
-// Nya, fritt namngivna övningar registreras i banken när passet sparas (Haris 2026-12-23). Id:t slumpas och räknas aldrig
-// ur namnet. Stämmer rubriken exakt med en övnings namn, eller ett tidigare namn (alias), används den övningens id.
+// Nya, fritt namngivna övningar registreras i banken när passet sparas (Haris 2026-12-23). Id:t slumpas, och namnet
+// jämförs aldrig: två olika övningar får heta likadant. En befintlig övning återanvänds bara när Haris valt den bland
+// förslagen (då har momentet redan dess id). Momentet får id:t direkt, så omsparningar skapar inga dubbletter.
 const OVNINGSTYPER = ['ovning', 'film', 'tid', 'bedomning'];
-async function namnIndex(env) {
-  const [egna, borta] = await Promise.all([hamtaAllaMedId(env, 'obank:o:'), env.DB.get('obank:borta', 'json')]);
-  const bank = new Map(GRUND.ovningar.map(o => [o.id, o]));
-  for (const [id, o] of Object.entries(egna)) bank.set(id, { ...bank.get(id), ...o });
-  for (const id of borta || []) bank.delete(id);
-  const idx = new Map();
-  // nuvarande namn går före tidigare namn
-  for (const o of bank.values()) for (const a of o.alias || []) idx.set(normNamn(a), o.id);
-  for (const o of bank.values()) idx.set(normNamn(o.namn), o.id);
-  return idx;
-}
 const nyOvning = (id, namn) => ({ id, namn, desc: '', omrade: '', kalla: 'Från ett pass', kommentar: '', tid: null, maltid: null, film: null, egen: true,
   var: [], typer: [], faser: [], nivor: [], positioner: [], ytor: [], alder: [], erfarenhet: [], fardighet: [], utr: [], sallskap: [], plats: [],
   typ: 'Övning', fas: '', niva: null, yta: '', position: 'Alla', andrad: nu() });
-// Bara nya moment och moment vars rubrik just ändrats. Gamla moment som sparas om orörda lämnas som de är.
+// Bara nya moment, moment vars namn just ändrats och moment där Haris tagit bort kopplingen (nyKoppling). Gamla moment
+// som sparas om orörda lämnas som de är.
 async function registreraOvningar(env, plan, gammal) {
-  let idx = null;
   for (const b of plan.block) {
-    const g = gammal?.block?.find(x => x.id === b.id), namn = normNamn(b.titel);
-    if (!OVNINGSTYPER.includes(b.typ) || !namn || arRubrik(b.titel) || (g && normNamn(g.titel) === namn)) continue;
-    idx = idx || await namnIndex(env);
-    if (b.ovningId) {
-      // rubriken byttes till en annan övnings namn: då är det den övningen. En egen rubrik behåller kopplingen.
-      if (g && b.ovningId === g.ovningId && idx.has(namn)) b.ovningId = idx.get(namn);
-      continue;
-    }
-    if (!idx.has(namn)) {
-      const id = `n${slump(10, SMA)}`;
-      await env.DB.put(`obank:o:${id}`, JSON.stringify(nyOvning(id, String(b.titel).trim())));
-      idx.set(namn, id);
-    }
-    b.ovningId = idx.get(namn);
+    const g = gammal?.block?.find(x => x.id === b.id), namn = normNamn(b.titel), byt = b.nyKoppling;
+    delete b.nyKoppling;
+    if (b.ovningId || !OVNINGSTYPER.includes(b.typ) || !namn || arRubrik(b.titel) || (!byt && g && normNamn(g.titel) === namn)) continue;
+    b.ovningId = `n${slump(10, SMA)}`;
+    await env.DB.put(`obank:o:${b.ovningId}`, JSON.stringify(nyOvning(b.ovningId, String(b.titel).trim())));
   }
 }
 async function ovningsAnvandning(env) {
@@ -978,6 +960,7 @@ async function ovningsAnvandning(env) {
     if (b.typ === 'samtal') { ute.samtal++; continue; }
     if (b.typ === 'text') { ute.anteckning++; continue; }
     if (!b.ovningId && !namn) { ute.tomma++; continue; }
+    if (!b.ovningId && arRubrik(namn)) continue; // allmänna rubriker hör inte till statistiken
     const karta = b.ovningId ? kopplade : okopplade, nyckel = b.ovningId || namn.toLowerCase();
     const g = karta.get(nyckel) || { namn, forekomster: 0, genomforda: 0, senast: '', rubriker: new Set(), moment: [] };
     g.forekomster++; if (arGenomfort(b)) g.genomforda++;
@@ -990,7 +973,7 @@ async function ovningsAnvandning(env) {
   const rad = g => ({ namn: g.namn, forekomster: g.forekomster, genomforda: g.genomforda, senast: g.senast, rubriker: [...g.rubriker].filter(Boolean).sort() });
   return { ok: true, pass: planer.length, uteslutna: ute,
     ovningar: [...kopplade].map(([id, g]) => ({ id, ...rad(g) })).sort(ordna),
-    okopplade: [...okopplade.values()].map(g => ({ ...rad(g), rubrik: arRubrik(g.namn), moment: g.moment })).sort(ordna) };
+    okopplade: [...okopplade.values()].map(g => ({ ...rad(g), moment: g.moment })).sort(ordna) };
 }
 // Kopplar moment till övningar efter Haris godkännande. Bara övnings-id sätts, och bara där det saknas. Allt annat i passet
 // lämnas orört. Vad som sattes sparas (ovk:<id>), så att just den kopplingen kan ångras.
@@ -2490,6 +2473,8 @@ const API = {
           minuter: Math.max(0, Math.min(120, Math.round(+b.minuter || 0))), kategorier: BLOCK_KATEGORIER.filter(k => Array.isArray(b.kategorier) && b.kategorier.includes(k)),
           ovningId: ren(b.ovningId, 40) }));
         if (!block.length) { await env.DB.delete('config:passmall'); return svar({ ok: true, mall: null }); }
+        // en ny övning i mallen registreras här, annars blev den en ny övning i varje pass ur mallen
+        await registreraOvningar(env, { block }, null);
         const mall = { block, uppdaterad: nu() };
         await env.DB.put('config:passmall', JSON.stringify(mall));
         return svar({ ok: true, mall });

@@ -195,7 +195,7 @@ function anvandning() {
   return `<section><p class="small muted">Siffrorna visar genomförda av planerade moment, ett för varje spelares pass.</p><h3>Kopplade till banken (${kopplade.length})</h3></section>
     ${lista(kopplade.map(koppladRad).join(''))}
     <section><h3>Inte kopplade (${okopplade.length})</h3><p class="small muted">De räknas inte förrän du valt övning. Borta: ${u.samtal} samtal, ${u.anteckning} anteckningar, ${u.tomma} tomma moment.</p></section>
-    ${lista(okopplade.map(o => rad(o.namn, o, o.rubrik ? 'Allmän rubrik, blir ingen övning' : '')).join(''))}`;
+    ${lista(okopplade.map(o => rad(o.namn, o, '')).join(''))}`;
 }
 
 export function ovfView(id) {

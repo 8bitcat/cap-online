@@ -141,14 +141,12 @@ TOLK = {
     "avslut-en-mot-en": dict(f=["Dribbling & finter"], s="F", u=["Boll", "Koner"], n=2),
     "mall-uppvarmning": dict(f=["Driv", "Jonglering & bollkänsla"], s="EF", u=["Boll"], n=1),
     "mall-konbana": dict(f=["Dribbling & finter"], s="F", u=["Boll", "Koner"], y="M", n=1),
-    "mall-spel": dict(f=[], s="FK", u=["Boll"], n=1),
 }
 
 # Passmallen i js/admin-pass.js (mall()): bara övnings- och bedömningsblocken
 PASSMALL = [
     ("mall-uppvarmning", "Uppvärmning med boll", "Touch på stället, driv, vändningar.", "Övning", 10, "Uppvärmning", "Bollkontroll"),
     ("mall-konbana", "Konbana", "Fem koner, en meter mellan. Tur och retur. Tre försök, medeltiden sparas.", "Bedömning", 6, "Huvuddel", "Teknik"),
-    ("mall-spel", "Spel med moment", "Använd dagens moment i spelform.", "Övning", 12, "Huvuddel", "Teknik"),
 ]
 
 # ------------------------------------------------------------------- data

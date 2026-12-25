@@ -1605,29 +1605,6 @@
     "Med förälder"
    ],
    "kalla": "Passmallen i admin (Nytt pass)"
-  },
-  {
-   "id": "mall-spel",
-   "namn": "Spel med moment",
-   "desc": "Använd dagens moment i spelform.",
-   "typ": "Övning",
-   "tid": 12,
-   "maltid": null,
-   "fas": "Huvuddel",
-   "omrade": "Teknik",
-   "fardighet": [],
-   "niva": 1,
-   "film": null,
-   "position": "Alla",
-   "yta": "",
-   "utr": [
-    "Boll"
-   ],
-   "sallskap": [
-    "Med förälder",
-    "Med kompis"
-   ],
-   "kalla": "Passmallen i admin (Nytt pass)"
   }
  ]
 }

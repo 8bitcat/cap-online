@@ -18,6 +18,67 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
   const l = cb.closest('label'); if (!l) return;
   l.classList.toggle('on', cb.checked); const bock = l.querySelector('.kat-bock'); if (bock) bock.textContent = cb.checked ? '✓ ' : '';
 });
+// Sökförslag under momentets namn (Haris 2026-12-23). Väljs ett förslag återanvänds den övningens fasta id. Skriver
+// Haris klart utan att välja blir det en ny övning när passet sparas, även om namnet redan finns. Ett kopplat moment
+// behåller sin koppling när namnet ändras, tills han trycker «Byt övning» eller väljer ett annat förslag.
+const OVNINGSTYPER = ['ovning', 'film', 'tid', 'bedomning'];
+let anv = null, anvHamtar = null;
+function hamtaAnvandning() {
+  if (anv) return Promise.resolve(anv);
+  return anvHamtar ||= api.admin.get('/admin/ovningsbank/anvandning').then(r => { anvHamtar = null; if (r.ok) anv = new Map(r.ovningar.map(o => [o.id, o])); return anv || new Map(); });
+}
+const enkel = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+function forslagFor(text) {
+  const q = enkel(text);
+  if (q.length < 2) return [];
+  const poang = n => n.startsWith(q) ? 0 : n.split(/[ (+-]/).some(o => o.startsWith(q)) ? 1 : n.includes(q) ? 2 : 9;
+  return (bankNu() || []).map(o => ({ o, p: Math.min(poang(enkel(o.namn)), ...(o.alias || []).map(a => poang(enkel(a)) + .5)), a: anv?.get(o.id) }))
+    .filter(x => x.p < 9).sort((x, y) => x.p - y.p || (y.a?.forekomster || 0) - (x.a?.forekomster || 0) || x.o.namn.localeCompare(y.o.namn, 'sv')).slice(0, 5);
+}
+const dagText = d => d ? `${+d.slice(8, 10)}/${+d.slice(5, 7)}` : '';
+function visaForslag(row) {
+  const ruta = row.querySelector('.forslag'), inp = row.querySelector('[data-b=titel]');
+  if (!ruta || !inp) return;
+  const lista = document.activeElement === inp && OVNINGSTYPER.includes(row.dataset.typ) ? forslagFor(inp.value).filter(x => x.o.id !== row.dataset.ov) : [];
+  ruta.hidden = !lista.length;
+  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${a ? `${a.forekomster} ${a.forekomster === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : 'i banken, inte använd'}</span></button>`).join('')
+    + (lista.length && !row.dataset.ov ? '<div class="forslag-not small muted">Väljer du inget blir det en ny övning.</div>' : '');
+}
+function ritaKoppling(row) {
+  const el = row.querySelector('.koppling'); if (!el) return;
+  const { ov, forra } = row.dataset, o = ov && ovning(ov);
+  const knapp = (vad, text) => `<button type="button" class="koppling-knapp" data-koppling="${vad}">${text}</button>`;
+  el.innerHTML = ov ? `<span>${o ? `Övning: <b>${esc(o.namn)}</b>` : 'Kopplad till en övning'}</span>${knapp('byt', 'Byt övning')}`
+    : forra ? `<span>Kopplingen är borttagen.</span>${knapp('angra', 'Ångra')}` : '';
+}
+if (typeof document !== 'undefined') {
+  const radFor = e => e.target.closest?.('#passform .blockrad');
+  ['input', 'focusin'].forEach(h => document.addEventListener(h, e => {
+    if (!e.target.matches?.('#passform [data-b=titel]')) return;
+    const row = radFor(e); visaForslag(row);
+    Promise.all([hamtaBank(), hamtaAnvandning()]).then(() => { visaForslag(row); ritaKoppling(row); });
+  }));
+  document.addEventListener('focusout', e => {
+    if (!e.target.matches?.('#passform [data-b=titel]')) return;
+    const inp = e.target, ruta = radFor(e)?.querySelector('.forslag'); setTimeout(() => { if (ruta && document.activeElement !== inp) ruta.hidden = true; }, 200);
+  });
+  // tangentbordet ska ligga kvar när man trycker på ett förslag
+  document.addEventListener('pointerdown', e => { if (e.target.closest?.('#passform [data-forslag]')) e.preventDefault(); });
+  document.addEventListener('click', e => {
+    const row = radFor(e); if (!row) return;
+    const val = e.target.closest('[data-forslag]'), k = e.target.closest('[data-koppling]')?.dataset.koppling;
+    if (!val && !k) return;
+    const inp = row.querySelector('[data-b=titel]');
+    if (val) {
+      const o = ovning(val.dataset.forslag); if (!o) return;
+      row.dataset.ov = o.id; row.dataset.byt = ''; row.dataset.forra = '';
+      inp.value = o.namn; inp.blur(); row.querySelector('.forslag').hidden = true; passUppdateraRad(row);
+    } else if (k === 'byt') {
+      row.dataset.forra = row.dataset.ov; row.dataset.ov = ''; row.dataset.byt = '1'; inp.focus(); inp.select();
+    } else { row.dataset.ov = row.dataset.forra; row.dataset.forra = ''; row.dataset.byt = ''; row.querySelector('.forslag').hidden = true; }
+    ritaKoppling(row);
+  });
+}
 // Planerad tid och ihopfällda blockets rad följer det som skrivs, utan att formuläret ritas om
 function passUppdateraRad(row) {
   if (!row) return;
@@ -59,8 +120,8 @@ const klient = uid => st.klienter.find(k => k.id === uid);
 // Standardmallen för nya pass (Haris 2026-12-17). Den sparade mallen (Spara som standardmall) går före den inbyggda.
 const STANDARD_MALL = [
   { typ: 'samtal', titel: 'Inledande samtal', desc: '', minuter: 2, kategorier: ['Samtal'] },
-  { typ: 'ovning', titel: 'Ball Mastery', desc: '', minuter: 10, kategorier: ['Uppvärmning', 'Bollkontroll'] },
-  { typ: 'ovning', titel: 'Koordinationsstege', desc: '', minuter: 10, kategorier: ['Koordination'] },
+  { typ: 'ovning', titel: 'Ball Mastery', desc: '', minuter: 10, kategorier: ['Uppvärmning', 'Bollkontroll'], ovningId: 'mall-uppvarmning' },
+  { typ: 'ovning', titel: 'Koordinationsstege', desc: '', minuter: 10, kategorier: ['Koordination'], ovningId: 'ndedg2sghkn' },
   { typ: 'ovning', titel: '', desc: '', minuter: 10, kategorier: [] },
   { typ: 'ovning', titel: '', desc: '', minuter: 0, kategorier: [] },
   { typ: 'ovning', titel: '', desc: '', minuter: 0, kategorier: [] },
@@ -173,7 +234,7 @@ const passDok = p => {
 function blockRad(p, b, i) {
   const open = st.oppetI === i, kom = kommentarer(p, b), nyast = kom.at(-1);
   const kat = (b.kategorier || []).join(' · ');
-  return `<div class="bl blockrad ${open ? 'open' : ''}" data-i="${i}">
+  return `<div class="bl blockrad ${open ? 'open' : ''}" data-i="${i}" data-typ="${esc(b.typ)}" data-ov="${esc(b.ovningId || '')}" data-byt="${b.nyKoppling ? '1' : ''}" data-forra="${esc(b.forraOvning || '')}">
     <div class="bl-rad">
       <button type="button" class="blockhuvud" data-action="pass-oppna" data-i="${i}" aria-expanded="${open}">
         <span class="num">${i + 1}</span>
@@ -186,7 +247,8 @@ function blockRad(p, b, i) {
       <div class="bh-knappar"><button type="button" class="ikonknapp" data-action="pass-upp" data-i="${i}" aria-label="Flytta upp">${IK_FLUPP}</button><button type="button" class="ikonknapp" data-action="pass-ner" data-i="${i}" aria-label="Flytta ner">${IK_FLNER}</button>${erTom(b) ? `<button type="button" class="ikonknapp" data-action="pass-bort" data-i="${i}" aria-label="Ta bort blocket">${IK_BORT}</button>` : ''}</div>
     </div>
     <div class="blockkropp" ${open ? '' : 'hidden'}>
-      <div class="field"><label>Momentets namn</label><input type="text" data-b="titel" value="${esc(b.titel || '')}" placeholder="Individuellt moment" maxlength="80"></div>
+      <div class="field"><label>Momentets namn</label><input type="text" data-b="titel" value="${esc(b.titel || '')}" placeholder="Individuellt moment" maxlength="80" autocomplete="off">
+        <div class="forslag" hidden></div>${OVNINGSTYPER.includes(b.typ) ? '<div class="koppling small muted"></div>' : ''}</div>
       ${kategoriVal(b)}
       <div class="field"><label>Tid, minuter</label><input type="number" data-b="minuter" value="${+b.minuter || ''}" placeholder="0" min="0" max="120" inputmode="numeric" style="max-width:120px"></div>
       <div class="field"><label>Beskrivning (frivilligt)</label><textarea data-b="desc" rows="2">${esc(b.desc || '')}</textarea></div>
@@ -199,6 +261,8 @@ function blockRad(p, b, i) {
 
 function passForm(p) {
   st.redigerar = p;
+  // raden «Övning: …» under namnet fylls i när sidan finns och banken är hämtad
+  setTimeout(() => hamtaBank().then(() => document.querySelectorAll('#passform .blockrad').forEach(ritaKoppling)), 0);
   const langd = +p.langd || 60;
   const tillbaka = p.uid && klient(p.uid) ? `/admin/klient/${p.uid}` : '/admin/pass';
   return `
@@ -254,7 +318,7 @@ function flerSpelare(p) {
 // Kopian till en annan spelare: blocken utan det som hör till ett genomfört pass
 const nyttBlockId = () => Math.random().toString(36).slice(2, 8);
 function kopiaFor(p, uid) {
-  const block = p.block.map(({ id, klar, tider, resultat, media, film, kommentar, ...b }) => ({ ...b, id: nyttBlockId() }));
+  const block = p.block.map(({ id, klar, tider, resultat, media, film, kommentar, nyKoppling, forraOvning, ...b }) => ({ ...b, id: nyttBlockId() }));
   return { titel: p.titel, datum: p.datum, uid, barn: klient(uid)?.barn || spelareNamn(uid), block, delad: p.delad, anteckning: p.anteckning, grupp: p.grupp };
 }
 // De andra spelarnas pass i samma grupp (eller, för pass utan grupp, samma dag och rubrik), så att Haris kan ta tid
@@ -304,7 +368,8 @@ function lasForm() {
     // Bara de fyra synliga fälten läses. Typ, färdighetstagg, mål, försök, resultat och inspelningar ligger kvar som de var.
     const titel = v('titel') ?? g.titel ?? '';
     const ut = { ...g, titel, desc: v('desc') ?? g.desc ?? '', minuter: +v('minuter') || 0,
-      kategorier: KATEGORIER.filter(k => row.querySelector(`input[data-kat="${k}"]`)?.checked) };
+      kategorier: KATEGORIER.filter(k => row.querySelector(`input[data-kat="${k}"]`)?.checked),
+      ovningId: row.dataset.ov || '', nyKoppling: !!row.dataset.byt, forraOvning: row.dataset.forra || '' };
     // En bedömning följer sitt eget namn ("Vad mäts?"), inte blockets rubrik: byts rubriken låses det gamla namnet
     if (g.titel && titel !== g.titel && !g.bedNamn && (g.resultat || g.typ === 'bedomning')) ut.bedNamn = g.resultat?.namn || g.titel;
     return ut;
@@ -431,6 +496,7 @@ function inspelningar(p, b, rec, media) {
 async function sparaPlan(p) {
   const r = p.id ? await api.admin.put(`/admin/plan/${p.id}`, p) : await api.admin.post('/admin/plan', p);
   // en ny övning kan ha registrerats när passet sparades
+  if (r.ok) anv = null;
   if (r.ok && bankNu() && r.plan.block.some(b => b.ovningId && !ovning(b.ovningId))) bankLaddaOm();
   if (r.ok) { const i = st.planer.findIndex(x => x.id === r.plan.id); if (i >= 0) st.planer[i] = r.plan; else st.planer.unshift(r.plan); }
   return r;
@@ -589,7 +655,18 @@ export async function passAction(action, el, e) {
     const p = lasForm();
     const block = p.block.map(({ typ, titel, desc, minuter, kategorier, ovningId }) => ({ typ, titel, desc, minuter, kategorier, ovningId }));
     const r = await api.admin.put('/admin/config/passmall', { block });
-    if (r.ok) st.mall = r.mall; toast(r.ok ? 'Standardmallen är sparad. Nya pass börjar med de här blocken.' : `Gick inte: ${r.fel}`); return true;
+    if (r.ok) {
+      st.mall = r.mall;
+      // nya övningar i mallen fick id:n: ännu inte sparade moment ska använda samma. Redan sparade moment kopplas aldrig så här.
+      const sparade = plan(p.id)?.block || [];
+      $$('#blocklista .blockrad').forEach((row, i) => {
+        const b = p.block[i], id = r.mall?.block[i]?.ovningId;
+        if (row.dataset.ov || !id || sparade.some(x => x.id === b.id && x.titel === b.titel)) return;
+        row.dataset.ov = id; row.dataset.byt = '';
+      });
+      bankLaddaOm().then(() => $$('#blocklista .blockrad').forEach(ritaKoppling));
+    }
+    toast(r.ok ? 'Standardmallen är sparad. Nya pass börjar med de här blocken.' : `Gick inte: ${r.fel}`); return true;
   }
   if (action === 'pass-aterstall-mall') {
     if (!await bekrafta({ titel: 'Återställa mallen?', text: 'Nya pass börjar då med den ursprungliga mallen igen. Redan sparade pass ändras inte.', ok: 'Återställ' })) return true;
@@ -748,9 +825,14 @@ export async function passSubmit(kind, f, fd) {
   const r = await sparaPlan(plan1);
   if (!r.ok) { ui.toast(`Gick inte att spara: ${r.fel}`); return true; }
   const fel = [];
-  for (const uid of fler) { const k = await sparaPlan(kopiaFor(plan1, uid)); if (!k.ok) fel.push(klient(uid)?.barn || uid); }
+  // kopiorna får samma övnings-id som det första passet fick när det sparades
+  const kalla = { ...plan1, block: plan1.block.map((b, i) => ({ ...b, ovningId: r.plan.block[i]?.ovningId || '' })) };
+  for (const uid of fler) { const k = await sparaPlan(kopiaFor(kalla, uid)); if (!k.ok) fel.push(klient(uid)?.barn || uid); }
   const delat = p.delad ? ' och delat med föräldern' : '';
   st.redigerar = null; ui.klientAndrad?.();
   ui.toast(fel.length ? `Sparat, men inte för ${fel.join(', ')}` : fler.length ? `Sparat${delat}: ${fler.length + 1} pass, ett per spelare` : `Sparat${delat}`);
-  ui.go(`/admin/pass/${r.plan.id}`); return true;
+  // står man redan på passet byts ingen sida: rita om, annars gick det inte att spara en gång till
+  const mal = `/admin/pass/${r.plan.id}`;
+  if (location.hash === '#' + mal) ui.route(); else ui.go(mal);
+  return true;
 }
