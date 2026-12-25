@@ -63,6 +63,13 @@ if (!/127\.0\.0\.1|localhost/.test(API)) { console.error('Bara mot en lokal test
   koll('film som lagts till i efterhand räknas', med.ok && lost(r, 'Film i efterhand').genomforda === 1);
   koll('bedömning som lagts till i efterhand räknas', bed.ok && lost(r, 'Bedömning i efterhand').genomforda === 1);
 
+  // antal och senast räknas bara på genomförda (Haris 2026-12-25)
+  const plan9 = (await adm('POST', '/admin/plan', { uid: kid, barn: 'Ture', titel: 'Planerat', datum: '2026-12-30', block: [blk('z1aaaa', 'Konbana', 'ovning', { ovningId: OV })] })).plan;
+  r = await rakna();
+  koll('ett planerat pass ändrar varken antal genomförda eller senast', ov(r).genomforda === 2 && ov(r).forekomster === 3 && ov(r).senast === '2026-12-10', `${ov(r).genomforda}/${ov(r).forekomster} senast ${ov(r).senast}`);
+  await adm('DELETE', `/admin/plan/${plan9.id}`);
+  r = await rakna();
+
   // döp om i banken
   await adm('PUT', `/admin/ovningsbank/${OV}`, { namn: 'Slalom med boll', egen: true });
   r = await rakna();
@@ -132,6 +139,7 @@ if (!/127\.0\.0\.1|localhost/.test(API)) { console.error('Bara mot en lokal test
   koll('«Pas» föreslår befintliga passningsövningar', lista.includes('Passningar') && lista.includes('Passningsövning DUO'), lista.join(', '));
   await a.locator(falt(0)).scrollIntoViewIfNeeded();
   await a.screenshot({ path: path.join(UT, 'forslag-1.png') });
+  koll('en övning som bara är planerad visas som inte genomförd', /inte genomförd än/.test(await a.innerText(`${rad(0)} [data-forslag="npass1"]`)));
   await a.tap(`${rad(0)} [data-forslag="npass1"]`); await a.waitForTimeout(400);
   koll('valt förslag fyller i namnet och visar kopplingen', await a.inputValue(falt(0)) === 'Passningar' && /Övning: Passningar/.test(await a.innerText(`${rad(0)} .koppling`)));
   await a.screenshot({ path: path.join(UT, 'forslag-2.png') });

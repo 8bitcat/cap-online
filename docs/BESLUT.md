@@ -3,6 +3,12 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-24 – köpen i träningsblocken (köpkollen)
+
+- Priset hämtas igen tills App Store svarar. Så länge står det «Hämtar priset…» i stället för ett pris ur koden.
+- Ett betalt köp som inte nådde servern skickas in av sig självt vid nästa start. Vid nätfel står det att internet ska kontrolleras.
+- 1.4.38 släpptes av misstag utan rättningen (webben är densamma som 1.4.37). Rättningen är ute i 1.4.39.
+
 ## 2026-12-19 – datan flyttad från KV till D1
 
 - **Varför** (Carl 19 dec: «kan vi göra flytten till d1?»): Cloudflare mejlade att kontot använt 50 % av KV:s gratistak.

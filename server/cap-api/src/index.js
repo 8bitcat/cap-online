@@ -963,14 +963,15 @@ async function ovningsAnvandning(env) {
     if (!b.ovningId && arRubrik(namn)) continue; // allmänna rubriker hör inte till statistiken
     const karta = b.ovningId ? kopplade : okopplade, nyckel = b.ovningId || namn.toLowerCase();
     const g = karta.get(nyckel) || { namn, forekomster: 0, genomforda: 0, senast: '', rubriker: new Set(), moment: [] };
-    g.forekomster++; if (arGenomfort(b)) g.genomforda++;
+    g.forekomster++;
+    if (arGenomfort(b)) { g.genomforda++; if (String(pl.datum || '') > (g.senastGjord || '')) g.senastGjord = String(pl.datum || ''); }
     if (String(pl.datum || '') >= g.senast) { g.senast = String(pl.datum || ''); g.namn = namn; }
     g.rubriker.add(namn);
     if (!b.ovningId) g.moment.push({ planId: pl.id, blockId: b.id, datum: pl.datum, barn: pl.barn, genomfort: arGenomfort(b) });
     karta.set(nyckel, g);
   }
   const ordna = (a, c) => c.genomforda - a.genomforda || c.forekomster - a.forekomster || a.namn.localeCompare(c.namn, 'sv');
-  const rad = g => ({ namn: g.namn, forekomster: g.forekomster, genomforda: g.genomforda, senast: g.senast, rubriker: [...g.rubriker].filter(Boolean).sort() });
+  const rad = g => ({ namn: g.namn, forekomster: g.forekomster, genomforda: g.genomforda, senast: g.senastGjord || '', rubriker: [...g.rubriker].filter(Boolean).sort() });
   return { ok: true, pass: planer.length, uteslutna: ute,
     ovningar: [...kopplade].map(([id, g]) => ({ id, ...rad(g) })).sort(ordna),
     okopplade: [...okopplade.values()].map(g => ({ ...rad(g), moment: g.moment })).sort(ordna) };

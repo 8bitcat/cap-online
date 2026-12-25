@@ -22,10 +22,10 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
 // Haris klart utan att välja blir det en ny övning när passet sparas, även om namnet redan finns. Ett kopplat moment
 // behåller sin koppling när namnet ändras, tills han trycker «Byt övning» eller väljer ett annat förslag.
 const OVNINGSTYPER = ['ovning', 'film', 'tid', 'bedomning'];
-let anv = null, anvHamtar = null;
+let anv = null, anvHamtar = null, anvTid = 0;
 function hamtaAnvandning() {
-  if (anv) return Promise.resolve(anv);
-  return anvHamtar ||= api.admin.get('/admin/ovningsbank/anvandning').then(r => { anvHamtar = null; if (r.ok) anv = new Map(r.ovningar.map(o => [o.id, o])); return anv || new Map(); });
+  if (anv && Date.now() - anvTid < 60000) return Promise.resolve(anv); // äldre än en minut: räkna om, pass kan ha körts
+  return anvHamtar ||= api.admin.get('/admin/ovningsbank/anvandning').then(r => { anvHamtar = null; if (r.ok) { anv = new Map(r.ovningar.map(o => [o.id, o])); anvTid = Date.now(); } return anv || new Map(); });
 }
 const enkel = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 function forslagFor(text) {
@@ -33,7 +33,7 @@ function forslagFor(text) {
   if (q.length < 2) return [];
   const poang = n => n.startsWith(q) ? 0 : n.split(/[ (+-]/).some(o => o.startsWith(q)) ? 1 : n.includes(q) ? 2 : 9;
   return (bankNu() || []).map(o => ({ o, p: Math.min(poang(enkel(o.namn)), ...(o.alias || []).map(a => poang(enkel(a)) + .5)), a: anv?.get(o.id) }))
-    .filter(x => x.p < 9).sort((x, y) => x.p - y.p || (y.a?.forekomster || 0) - (x.a?.forekomster || 0) || x.o.namn.localeCompare(y.o.namn, 'sv')).slice(0, 5);
+    .filter(x => x.p < 9).sort((x, y) => x.p - y.p || (y.a?.genomforda || 0) - (x.a?.genomforda || 0) || x.o.namn.localeCompare(y.o.namn, 'sv')).slice(0, 5);
 }
 const dagText = d => d ? `${+d.slice(8, 10)}/${+d.slice(5, 7)}` : '';
 function visaForslag(row) {
@@ -41,7 +41,7 @@ function visaForslag(row) {
   if (!ruta || !inp) return;
   const lista = document.activeElement === inp && OVNINGSTYPER.includes(row.dataset.typ) ? forslagFor(inp.value).filter(x => x.o.id !== row.dataset.ov) : [];
   ruta.hidden = !lista.length;
-  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${a ? `${a.forekomster} ${a.forekomster === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : anv ? 'i banken, inte använd' : 'hämtar antal…'}</span></button>`).join('')
+  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${a?.genomforda ? `genomförd ${a.genomforda} ${a.genomforda === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : anv ? 'inte genomförd än' : 'hämtar antal…'}</span></button>`).join('')
     + (lista.length && !row.dataset.ov ? '<div class="forslag-not small muted">Väljer du inget blir det en ny övning.</div>' : '');
 }
 function ritaKoppling(row) {
