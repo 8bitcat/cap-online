@@ -16,7 +16,7 @@ const TEL = '070-444 55 88', TELN = '+46704445588';
   const a = await ctx.newPage(); a.on('pageerror', e => errs.push(e.message));
   await a.goto(base + 'index.html#/login', { waitUntil: 'load' });
   await a.click('#anv-lage');
-  for (let i = 0; i < 4 && !/admin\/(idag|klienter)/.test(a.url()); i++) { await a.fill('#anv', 'haris@test.se'); await a.fill('#losen', 'testlosen'); await a.click('form button[type=submit]'); await a.waitForTimeout(1500); }
+  for (let i = 0; i < 4 && !/admin\/(idag|klienter)/.test(a.url()); i++) { await a.fill('#anv', 'haris@test.se'); await a.fill('#losen', 'testlosen'); await a.click('form button[type=submit]'); await a.waitForURL(/admin\/(idag|klienter)/, { timeout: 20000 }).catch(() => {}); }
   const tok = await a.evaluate(() => JSON.parse(localStorage.getItem('caponline.v3') || '{}').admin);
   const adm = (m, p, d) => fetch(API + p, { method: m, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: d ? JSON.stringify(d) : undefined }).then(r => r.json());
   for (const k of (await adm('GET', '/admin/klienter')).klienter.filter(x => x.telefon === TELN)) await adm('DELETE', `/admin/klient/${k.id}`);
