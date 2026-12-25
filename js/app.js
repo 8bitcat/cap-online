@@ -273,7 +273,7 @@ function afterRender(path) {
   const sv = $('#stigvideo', view); if (sv) sv.addEventListener('change', () => onStigVideo(sv));
   if (path.startsWith('/admin')) {
     adminAfterRender(view);
-    if (store.admin && !adminLaddat()) adminLadda().then(() => { if (location.hash.replace(/^#/, '').startsWith('/admin')) route(); });
+    if (store.admin && !adminLaddat()) adminLadda().then(() => { if (location.hash.replace(/^#/, '').startsWith('/admin') && !$('#passform')) route(); }); // ett öppet pass ritas inte om: det skrivna försvann
   }
   if ($('.hall', view)) startHallTimer();
   const mina = $('#mina', view); if (mina) fyllMina(mina);

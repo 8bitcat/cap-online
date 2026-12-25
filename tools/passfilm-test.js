@@ -98,7 +98,10 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   const planId = (a.url().match(/pass\/([a-z0-9]+)\/kor/) || [])[1];
   const plan0 = (await adm('GET', `/admin/plan/${planId}`)).plan;
   koll('passet hör till bokningen', plan0?.bokning?.v === V && plan0?.bokning?.slot === slot && plan0.uid === vide, JSON.stringify(plan0?.bokning));
-  const konId = plan0.block.find(x => x.typ === 'bedomning').id;
+  // standardmallen (17 dec) har ingen konbana längre: lägg in den som fjärde moment, som Haris gör i appen
+  Object.assign(plan0.block[2], { typ: 'bedomning', titel: 'Konbana', varv: 3, ovningId: '' });
+  await adm('PUT', `/admin/plan/${planId}`, plan0); await a.reload();
+  const konId = plan0.block[2].id;
 
   // ---- Kör: filma samtalet (komprimerat), mät konbanan, filma den ----
   await a.waitForSelector('[data-action=pass-filma][data-kalla=kamera]', { timeout: 10000 });
@@ -109,10 +112,12 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   await a.click('[data-action=pass-steg][data-d="1"]'); await a.waitForSelector('.stopur[data-lage=varv]', { timeout: 8000 });
   for (let i = 0; i < 2; i++) { await a.click('#stopurKnapp'); await a.waitForTimeout(350); await a.click('#stopurKnapp'); await a.waitForTimeout(400); }
   await a.click('[data-action=pass-bed-las]');
-  koll('konbanan låst, jämförd med förra gången', await vantaToast(a, 'förra gången'), await toast(a));
-  await a.click('[data-action=pass-filma][data-kalla=kamera]'); await vantaToast(a, 'Filmen är uppladdad');
+  await vantaToast(a, 'Bedömning sparad'); await a.waitForTimeout(500);
+  const jmf = (await adm('GET', `/admin/plan/${planId}`)).plan.block.find(x => x.id === konId).resultat?.jamfor || '';
+  koll('konbanan låst, jämförd med förra gången', /förra gången/.test(jmf) && norm(await a.textContent('main')).includes('förra gången'), jmf);
+  await tomToast(a); await a.click('[data-action=pass-filma][data-kalla=kamera]'); await vantaToast(a, 'Filmen är uppladdad');
   // ljud på momentet av misstag, raderas direkt (Haris 2026-12-11)
-  await tomToast(a); await a.click('[data-action=pass-ljud]'); await a.waitForTimeout(1200); await a.click('[data-action=pass-ljud]');
+  await a.waitForTimeout(1500); await tomToast(a); await a.click('[data-action=pass-ljud]'); await a.waitForSelector('[data-action=pass-ljud].rec', { timeout: 8000 }).catch(() => console.log('  inspelningen startade inte')); await a.waitForTimeout(1200); await a.click('[data-action=pass-ljud]');
   await vantaToast(a, 'Ljudet är uppladdat'); await a.waitForTimeout(300);
   const ljudId = (await adm('GET', `/admin/plan/${planId}`)).plan.block.find(x => x.id === konId).media.find(m => m.typ === 'audio')?.id;
   await tomToast(a);
@@ -148,9 +153,10 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
   koll('borta ur passet, filmlistan och lagringen, den första kvar', efter2.length === 1 && efter2[0].id === fore2[0].id && !medEfter.some(m => m.id === fel2.id) && r2Svar === 404, `pass ${efter2.length}, R2 ${r2Svar}`);
   koll('rutan visar en inspelning', (await a.$$('.panel.brand .media-rad')).length === 1);
   await a.screenshot({ path: path.join(UT, 'passfilm-2c-raderad.png'), fullPage: true });
-  await a.fill(`#svar-${konId}`, 'Snabbare fötter i dag!'); await a.click(`[data-action=pass-svar][data-block="${konId}"]`);
-  koll('Haris kommentar sparad', await vantaToast(a, 'Föräldern ser det när passet är delat'), await toast(a));
-  await a.check('input[name=delad]'); await a.click('form[data-form=pass-spara] button[type=submit]');
+  // sedan 17 dec visas kommentarsrutan först när momentet har en kommentar: den första läggs in direkt på servern
+  koll('Haris kommentar sparad', (await adm('POST', `/admin/plan/${planId}/svar`, { blockId: konId, text: 'Snabbare fötter i dag!' })).ok); await a.reload(); await a.waitForSelector('input[name=delad]');
+  await a.waitForTimeout(1500); await a.check('input[name=delad]'); await a.click('form[data-form=pass-spara] button[type=submit]');
+  await a.click('[data-svar="1"]', { timeout: 4000 }).catch(() => {}); // frågan om tomma moment
   await vantaToast(a, 'delat med föräldern'); await a.waitForTimeout(800);
   koll('Spara tar inte tillbaka den raderade', (await adm('GET', `/admin/plan/${planId}`)).plan.media.length === 1);
   koll('föräldern får notis när passet delas', pushLogg.some(x => /Passet från Haris/.test(x.title || '')), pushLogg.map(x => x.title).join(' | '));
@@ -185,7 +191,7 @@ const veckaOm = n => { const d = new Date(Date.now() + n * 7 * 864e5); const x =
 
   // ---- Haris svarar → notis till föräldern ----
   await a.goto(base + 'index.html#/admin/idag'); await a.waitForTimeout(300);
-  await a.goto(base + `index.html#/admin/pass/${planId}`); await a.waitForSelector(`#svar-${konId}`);
+  await a.goto(base + `index.html#/admin/pass/${planId}`); await a.waitForSelector('.blockhuvud[data-i="2"]'); await a.waitForTimeout(2500); await a.click('.blockhuvud[data-i="2"]'); await a.waitForSelector(`#svar-${konId}`);
   koll('Haris ser förälderns kommentar', await a.waitForFunction(() => document.querySelector('main').textContent.includes('Han har tränat hemma varje dag!'), null, { timeout: 8000 }).then(() => true, () => false));
   await a.fill(`#svar-${konId}`, 'Det syns!'); await a.click(`[data-action=pass-svar][data-block="${konId}"]`);
   await vantaToast(a, 'Skickat till föräldern'); await a.waitForTimeout(500);

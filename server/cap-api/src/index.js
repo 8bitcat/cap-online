@@ -2358,10 +2358,24 @@ const API = {
         const d = (await json()) || {};
         return svar({ ok: true, ...(await paminnelser(env, env.TEST_LAGE && d.nu ? String(d.nu).slice(0, 16) : lokal())) });
       }
-      const mv = /^\/admin\/vecka\/(\d{4}-W\d{2})(\/auto|\/duplicera|\/betald|\/notis)?$/.exec(p);
+      const mv = /^\/admin\/vecka\/(\d{4}-W\d{2})(\/auto|\/duplicera|\/betald|\/notis|\/testbort)?$/.exec(p);
       if (mv) {
         const v = mv[1];
         const d = await json(); if (!d) return fel('trasig JSON');
+        // Rensning av testbokningar (Haris 2026-12-25). Bara en tid som har varit och vars kund inte längre finns.
+        // visa: true ger veckan som den är (säkerhetskopia). Inga notiser, inga stående tider, andra tider rörs inte.
+        if (mv[2] === '/testbort') {
+          if (req.method !== 'POST') return fel('fel metod', 405);
+          const hel = await hamtaVecka(env, v);
+          if (d.visa) return svar({ ok: true, vecka: hel });
+          const s = (hel.slots || []).find(x => x.dag === d.dag && x.start === d.start && x.bokad?.uid === d.uid);
+          if (!s) return fel('bokningen finns inte', 404);
+          if (`${datumFor(v, s.dag)}T${s.start}` > lokal()) return fel('tiden har inte varit än', 409);
+          if (await hamtaKlient(env, s.bokad.uid)) return fel('bokningen hör till en kund som finns kvar', 409);
+          hel.slots = hel.slots.filter(x => x !== s);
+          await env.DB.put(`vecka:${v}`, JSON.stringify(hel));
+          return svar({ ok: true, borttagen: s });
+        }
         const vecka = stadaHall(await hamtaVecka(env, v));
         if (!mv[2] && req.method === 'PUT') {
           const gamla = Object.fromEntries(vecka.slots.map(s => [s.id, s]));

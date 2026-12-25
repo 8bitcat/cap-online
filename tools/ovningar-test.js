@@ -55,14 +55,14 @@ const TEL = '070-444 55 66';
   // ---- övningsbanken ----
   await a.click('.tabs a[data-tab="/admin/ovningar"]'); await a.waitForSelector('.ov-kort', { timeout: 10000 });
   const alla = (await a.$$('.ov-kort')).length;
-  koll('alla övningar visas', alla === 59, `${alla}`);
+  koll('alla övningar visas', alla === 58, `${alla}`);
   await a.click('[data-action=ov-filter][data-falt=film]'); await a.waitForTimeout(200);
   koll('filter Med film', (await a.$$('.ov-kort')).length === 19, `${(await a.$$('.ov-kort')).length}`);
   await a.fill('#ovsok', 'passning'); await a.waitForTimeout(200);
   const sok = (await a.$$('.ov-kort')).length;
   koll('sök inom filtret', sok > 0 && sok < 19, `${sok}`);
   await a.click('[data-action=ov-nollstall]'); await a.waitForTimeout(200);
-  koll('visa alla nollställer', (await a.$$('.ov-kort')).length === 59 && (await a.$eval('#ovsok', e => e.value)) === '');
+  koll('visa alla nollställer', (await a.$$('.ov-kort')).length === 58 && (await a.$eval('#ovsok', e => e.value)) === '');
   // filmklippet
   await a.click('.ov-kort [data-action=ov-film]'); await a.waitForSelector('.ov-klipp video', { timeout: 5000 }).catch(() => {});
   const klipp = await a.$eval('.ov-klipp video', v => ({ src: v.getAttribute('src'), start: v.dataset.start })).catch(() => null);

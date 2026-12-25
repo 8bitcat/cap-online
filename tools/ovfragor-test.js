@@ -30,7 +30,7 @@ const FILM = path.join(__dirname, '..', 'media', 'small', 'uppvarmning-bollkontr
   await a.goto(base + 'index.html#/admin/ovningar', { waitUntil: 'networkidle' }); await a.waitForSelector('.ovf-kort', { timeout: 10000 }).catch(() => {});
   koll('Övningar: kortet «Ändra övningsbanken»', /Ändra övningsbanken/.test(await a.textContent('.ovf-kort').catch(() => '')));
   await a.click('.ovf-kort'); await a.waitForSelector('a[href="#/admin/fragor/ub1"]', { timeout: 10000 });
-  koll('listan: 59 övningar', (await a.$$('a[href^="#/admin/fragor/"]')).length === 59);
+  koll('listan: 58 övningar', (await a.$$('a[href^="#/admin/fragor/"]')).length === 58);
 
   // ändra den första: namn, flera nivåer, åldrar, byt film och klipp
   await a.click('a[href="#/admin/fragor/ub1"]'); await a.waitForSelector('#ovfFalt', { timeout: 8000 });

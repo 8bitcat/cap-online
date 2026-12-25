@@ -41,7 +41,7 @@ function visaForslag(row) {
   if (!ruta || !inp) return;
   const lista = document.activeElement === inp && OVNINGSTYPER.includes(row.dataset.typ) ? forslagFor(inp.value).filter(x => x.o.id !== row.dataset.ov) : [];
   ruta.hidden = !lista.length;
-  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${a ? `${a.forekomster} ${a.forekomster === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : 'i banken, inte använd'}</span></button>`).join('')
+  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${a ? `${a.forekomster} ${a.forekomster === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : anv ? 'i banken, inte använd' : 'hämtar antal…'}</span></button>`).join('')
     + (lista.length && !row.dataset.ov ? '<div class="forslag-not small muted">Väljer du inget blir det en ny övning.</div>' : '');
 }
 function ritaKoppling(row) {
@@ -56,7 +56,8 @@ if (typeof document !== 'undefined') {
   ['input', 'focusin'].forEach(h => document.addEventListener(h, e => {
     if (!e.target.matches?.('#passform [data-b=titel]')) return;
     const row = radFor(e); visaForslag(row);
-    Promise.all([hamtaBank(), hamtaAnvandning()]).then(() => { visaForslag(row); ritaKoppling(row); });
+    hamtaBank().then(() => { visaForslag(row); ritaKoppling(row); });
+    hamtaAnvandning().then(() => visaForslag(row));
   }));
   document.addEventListener('focusout', e => {
     if (!e.target.matches?.('#passform [data-b=titel]')) return;
@@ -109,11 +110,12 @@ export const passLaddat = () => st.laddat;
 export async function passLadda(tvinga = false) {
   if (st.laddat && !tvinga) return;
   const r = await api.admin.get('/admin/planer');
-  if (r.ok) { st.planer = r.planer; st.anvandare = r.anvandare || []; st.klienter = r.klienter || []; st.laddat = true; }
+  if (r.ok) { st.planer = r.planer; st.anvandare = r.anvandare || []; st.klienter = r.klienter || []; }
   const f = await api.admin.get('/admin/filmer'); if (f.ok) sattR2(!!f.r2);
   const m = await api.admin.get('/admin/config/passmall'); if (m.ok) st.mall = m.mall;
+  if (r.ok) st.laddat = true; // först när mallen finns: annars börjar ett nytt pass med fel mall
 }
-export function passGlom() { st.laddat = false; }
+export function passGlom() { st.laddat = false; anv = null; }
 const plan = id => st.planer.find(p => p.id === id);
 const klient = uid => st.klienter.find(k => k.id === uid);
 
@@ -159,7 +161,7 @@ export async function passSkapaFranBokning(b) {
 }
 
 export function passView(id, lage) {
-  if (!st.laddat) { passLadda().then(ui.kvar()); return `<section class="panel"><p class="muted" style="margin:0">Hämtar pass…</p></section>`; }
+  if (!st.laddat) { const rita = ui.kvar(); passLadda().then(() => { if (!document.querySelector('#passform')) rita(); }); return `<section class="panel"><p class="muted" style="margin:0">Hämtar pass…</p></section>`; }
   if (id === 'ny') {
     const k = lage ? klient(lage) : null;
     const forslag = { titel: 'Pass med Haris', datum: new Date().toISOString().slice(0, 10), uid: k?.id || '', barn: k?.barn || '', block: mall(), langd: 60, delad: false, anteckning: '' };
@@ -192,7 +194,7 @@ function farskt(id) {
     if (gammal && String(r.plan.uppdaterad) < String(gammal.uppdaterad)) return; // vår kopia är nyare (sparad efter hämtningen)
     if (i >= 0) st.planer[i] = r.plan; else st.planer.unshift(r.plan);
     if (st.redigerar?.id === id) st.redigerar.svar = r.plan.svar;
-    if (location.hash.startsWith(`#/admin/pass/${id}`) && !st.rec && !document.activeElement?.matches?.('input,textarea')) { ritarOm = true; try { ui.route(); } finally { ritarOm = false; } }
+    if (location.hash.startsWith(`#/admin/pass/${id}`) && !st.rec && !document.activeElement?.matches?.('input,textarea')) { if (document.querySelector('#passform')) st.redigerar = lasForm(); ritarOm = true; try { ui.route(); } finally { ritarOm = false; } }
   });
 }
 const spelareNamn = uid => { const k = klient(uid); if (k) return k.barn; const u = st.anvandare.find(x => x.uid === uid); return u ? (u.barn || u.namn || u.email) : ''; };
