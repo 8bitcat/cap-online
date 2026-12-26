@@ -3,6 +3,25 @@
 Loggbok över vägval. Nyast överst. Antaganden som Carl eller Haris inte
 bekräftat är markerade **(antagande)**.
 
+## 2026-12-26 – kända begränsningar i äldre prov (övningsbanken steg 1)
+
+Haris godkände publicering av delsteg 1 den 26 december. Tretton äldre prov går inte igenom. De gav samma antal ✓/✗
+på publicerade 1.4.39 som på den nya koden (`.capai-ut/utred/korning.log`). De flesta stannar tidigt, så resten av
+dem säger ingenting om någon av versionerna. De är inte rättade.
+
+| Prov | Stannar vid |
+|---|---|
+| admin, klient, sms, app-lank | knappen i det gamla inloggningsformuläret för admin hittas inte |
+| app | länken till inloggningen på startsidan hittas inte |
+| stig | knappen till prototypen Stigen hittas inte |
+| haris-1213 | ingen bokningsbar tid visas i testveckan |
+| loop | ett element som provet vill trycka på finns inte |
+| pott | formuläret för potten visas inte |
+| paket, swish | priser, Swish-rutan och pakettexten som provet väntar sig visas inte |
+| kategorier | förvalet i ett nytt block är ett annat än provet väntar sig, sedan går en ruta inte att klicka |
+| gammal-webb | avbryts med fel direkt |
+| android | testnycklarna för Googles notiser nekas. Android uppdateras inte längre |
+
 ## 2026-12-24 – köpen i träningsblocken (köpkollen)
 
 - Priset hämtas igen tills App Store svarar. Så länge står det «Hämtar priset…» i stället för ett pris ur koden.
