@@ -5,7 +5,7 @@ bekräftat är markerade **(antagande)**.
 
 ## 2026-12-26 – kända begränsningar i äldre prov (övningsbanken steg 1)
 
-Haris godkände publicering av delsteg 1 den 26 december. Tretton äldre prov går inte igenom. De gav samma antal ✓/✗
+Haris godkände publicering av delsteg 1 den 26 december. Tretton äldre prov gick inte igenom i samlingskörningen. De gav samma antal ✓/✗
 på publicerade 1.4.39 som på den nya koden (`.capai-ut/utred/korning.log`). De flesta stannar tidigt, så resten av
 dem säger ingenting om någon av versionerna. De är inte rättade.
 
@@ -19,8 +19,9 @@ dem säger ingenting om någon av versionerna. De är inte rättade.
 | pott | formuläret för potten visas inte |
 | paket, swish | priser, Swish-rutan och pakettexten som provet väntar sig visas inte |
 | kategorier | förvalet i ett nytt block är ett annat än provet väntar sig, sedan går en ruta inte att klicka |
-| gammal-webb | avbryts med fel direkt |
 | android | testnycklarna för Googles notiser nekas. Android uppdateras inte längre |
+
+Det trettonde, gammal-webb, går igenom (6 ✓) på båda versionerna när den gamla appen startas bredvid (`.capai-ut/utred/g-ny`, `g-pub`).
 
 ## 2026-12-24 – köpen i träningsblocken (köpkollen)
 
