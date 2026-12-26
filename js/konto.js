@@ -1,8 +1,8 @@
 // Inloggning (Carl 2026-10-23/25): Haris lägger in familjen med mobilnummer och skickar en länk från admin.
 // Föräldern loggar in med sitt mobilnummer och får en engångskod som sms (avsändare CapSwe). Har man väl loggat in
 // förblir man inloggad. Utan sms-tjänst: länken låter föräldern välja en egen kod (4–6 siffror), sedan nummer + kod.
-import { store } from './store.js?v=f4ebdf7';
-import { loggaInMedKod, loggaIn, sattLosen, glomtKod, statusNu } from './api.js?v=f4ebdf7';
+import { store } from './store.js?v=e55b0f5';
+import { loggaInMedKod, loggaIn, sattLosen, glomtKod, statusNu } from './api.js?v=e55b0f5';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const visaTel = t => { if (!t) return ''; let s = String(t); if (s.startsWith('+46')) s = '0' + s.slice(3); const m = /^(0\d{2})(\d{3})(\d{2})(\d{2})$/.exec(s); return m ? `${m[1]}-${m[2]} ${m[3]} ${m[4]}` : s; };

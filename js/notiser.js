@@ -1,8 +1,8 @@
 // Notiser (Carl 2026-10-21): påminnelser om träningsdagar (lokala notiser) och nyheter från Haris
 // (push via server/cap-push). Påminnelserna på telefonen finns bara i iOS-appen. Notiserna från Haris finns också på
 // webben sedan 2026-11-30 (Web Push, för Android), se webP nedan.
-import { store } from './store.js?v=f4ebdf7';
-import { api } from './api.js?v=f4ebdf7';
+import { store } from './store.js?v=e55b0f5';
+import { api } from './api.js?v=e55b0f5';
 
 const SERVER = 'https://cap-push.8bitcat.io';
 const cap = () => { try { const C = window.Capacitor; return C?.isNativePlatform?.() ? C : null; } catch { return null; } };

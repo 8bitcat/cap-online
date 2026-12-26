@@ -7,15 +7,15 @@
 // kvar dras bokningarna från det, och en avbokning ger tillbaka passet.
 // Pott (Carl 2026-11-13): Haris sätter in pengar på barnet (eget avtal). Varje bokning kan betalas ur potten; beloppet
 // dras när passet körts. Pass kvar = potten delad med barnets pris just nu.
-import { store } from './store.js?v=f4ebdf7';
-import { api, API } from './api.js?v=f4ebdf7';
-import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js?v=f4ebdf7';
-import { notisStod, pushStod, pushSatt } from './notiser.js?v=f4ebdf7';
-import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js?v=f4ebdf7';
-import { blockFranMina } from './block.js?v=f4ebdf7';
-import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js?v=f4ebdf7';
-import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js?v=f4ebdf7';
-import { bekrafta } from './dialog.js?v=f4ebdf7';
+import { store } from './store.js?v=e55b0f5';
+import { api, API } from './api.js?v=e55b0f5';
+import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js?v=e55b0f5';
+import { notisStod, pushStod, pushSatt } from './notiser.js?v=e55b0f5';
+import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js?v=e55b0f5';
+import { blockFranMina } from './block.js?v=e55b0f5';
+import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js?v=e55b0f5';
+import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js?v=e55b0f5';
+import { bekrafta } from './dialog.js?v=e55b0f5';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAG = ['', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag', 'Söndag'];
@@ -494,20 +494,20 @@ async function bokaActionNu(action, el) {
   }
   if (action === 'boka-avboka') {
     // Sen avbokning: en ruta som måste godkännas med OK (Haris 2026-12-13), i stället för två tryck
-    if (senAvbokning(v, slot)) {
+    // En enda ruta direkt när man trycker Avboka (Haris 2026-12-18): frågan och varningen om saldot står tillsammans
+    {
       if (el.disabled) return true;
       el.disabled = true;
+      const sen = senAvbokning(v, slot);
       const ja = await bekrafta({
-        titel: 'Sen avbokning',
-        text: 'Det är mindre än 24 timmar kvar till passet. Avbokar du nu debiteras passet ändå. Tryck OK för att avboka och godkänna det.',
-        ok: 'OK, avboka', avbryt: 'Behåll passet', fara: true,
+        titel: sen ? 'Sen avbokning' : 'Avboka passet?',
+        text: sen
+          ? 'Är du säker på att du vill avboka passet? Det är mindre än 24 timmar kvar, så ett pass dras från ditt saldo.'
+          : 'Är du säker på att du vill avboka passet?',
+        ok: 'Ja, avboka', avbryt: 'Behåll passet', fara: true,
       });
       el.disabled = false;
       if (!ja) return true;
-    } else if (!el.dataset.armed) {
-      el.dataset.armed = '1'; const t = el.textContent;
-      el.textContent = 'Tryck igen för att avboka';
-      el.classList.add('armed'); setTimeout(() => { delete el.dataset.armed; el.textContent = t; el.classList.remove('armed'); }, 5000); return true;
     }
     const r = await api.post('/boka/avboka', { v, slot }, token());
     toast(!r.ok ? (r.fel || 'Gick inte') : r.sen ? `Avbokad. Mindre än 24 timmar kvar: ${r.sen}` : 'Avbokad');

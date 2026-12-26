@@ -1,7 +1,7 @@
 // Klient mot CAP API (server/cap-api): konton med kod, filmer med taggar, admin.
-import { store } from './store.js?v=f4ebdf7';
-import { kalAvsluta } from './kalender.js?v=f4ebdf7';
-import { blockRensa } from './block.js?v=f4ebdf7';
+import { store } from './store.js?v=e55b0f5';
+import { kalAvsluta } from './kalender.js?v=e55b0f5';
+import { blockRensa } from './block.js?v=e55b0f5';
 
 // Lokalt (localhost) kan API:t pekas om till wrangler dev med localStorage cap_api, för tester utan riktiga sms
 export const API = (() => {

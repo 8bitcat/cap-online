@@ -1069,3 +1069,12 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .blockkropp[hidden] { display: none; }
 .blockkropp .field { margin: 0 0 8px; }
 .mall-val summary { cursor: pointer; }
+
+/* Sökförslag och koppling under momentets namn (Haris 2026-12-23) */
+.forslag { margin-top: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface2); overflow: hidden; }
+.forslag-rad { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; padding: 9px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.forslag-rad span { white-space: nowrap; }
+.forslag-not { padding: 6px 12px; }
+.koppling { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; }
+.koppling:empty { display: none; }
+.koppling-knapp { background: none; border: 0; padding: 4px 0; color: var(--brand); font: inherit; cursor: pointer; }

@@ -3,9 +3,9 @@
 // (server/cap-api/src/apple.js) och lägger blocket på familjens konto, så det följer kontot och gäller syskonen.
 // Vilka steg ett block låser upp: nod.block i stigen (Haris ändrar under Admin → Stigen), annars efter etapp:
 // etapp 1 gratis, 2 = niva2, 3 = niva3, 4–5 = matchfart, och steg för en viss position = position.
-import { store } from './store.js?v=f4ebdf7';
-import { api } from './api.js?v=f4ebdf7';
-import { minaNu, hamtaMina } from './boka.js?v=f4ebdf7';
+import { store } from './store.js?v=e55b0f5';
+import { api } from './api.js?v=e55b0f5';
+import { minaNu, hamtaMina } from './boka.js?v=e55b0f5';
 
 const BUNDLE = 'se.completeathletic.caponline';
 export const BLOCK = [

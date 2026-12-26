@@ -1,14 +1,14 @@
 // Admin → Klienter (Carl 2026-10-23): kundregistret. Haris lägger in en ny kund med mobilnummer och skickar
 // länken som sms, bokar tider åt befintliga kunder, höjer och sänker nivån, planerar pass för personen och ser
 // bedömningarna över tid som diagram. Samma sida på datorn och i appen.
-import { api } from './api.js?v=f4ebdf7';
-import { lugnt } from './lugnt.js?v=f4ebdf7';
-import { BLOCK } from './block.js?v=f4ebdf7';
-import { diagram, sammanfattning } from './diagram.js?v=f4ebdf7';
-import { betalStatus, kr } from './swish.js?v=f4ebdf7';
-import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js?v=f4ebdf7';
-import { saldoHistorik } from './saldo.js?v=f4ebdf7';
-import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js?v=f4ebdf7';
+import { api } from './api.js?v=e55b0f5';
+import { lugnt } from './lugnt.js?v=e55b0f5';
+import { BLOCK } from './block.js?v=e55b0f5';
+import { diagram, sammanfattning } from './diagram.js?v=e55b0f5';
+import { betalStatus, kr } from './swish.js?v=e55b0f5';
+import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js?v=e55b0f5';
+import { saldoHistorik } from './saldo.js?v=e55b0f5';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js?v=e55b0f5';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
