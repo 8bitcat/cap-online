@@ -1,9 +1,9 @@
 // Admin → Tider: veckor med bokningsbara tider. Autosätt timmespass, justera, öppna veckan, duplicera,
 // boka en tid åt en befintlig kund (tiden blir röd i kalendern).
-import { api } from './api.js?v=e55b0f5';
-import { lugnt } from './lugnt.js?v=e55b0f5';
-import { klienterNu, klienterLadda, klienterLaddade, klientGlom, visaTel } from './admin-klienter.js?v=e55b0f5';
-import { betalStatus, kr, visaSwish } from './swish.js?v=e55b0f5';
+import { api } from './api.js?v=27d84ad';
+import { lugnt } from './lugnt.js?v=27d84ad';
+import { klienterNu, klienterLadda, klienterLaddade, klientGlom, visaTel } from './admin-klienter.js?v=27d84ad';
+import { betalStatus, kr, visaSwish } from './swish.js?v=27d84ad';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);

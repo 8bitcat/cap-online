@@ -1,10 +1,10 @@
 // Admin → Pass: Haris pass för en klient. Block med övningar, samtal, filmning, tidtagning och bedömningar
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
-import { api, laddaUppFil } from './api.js?v=e55b0f5';
-import { bekrafta } from './dialog.js?v=e55b0f5';
-import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js?v=e55b0f5';
-import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm } from './ovningsbank.js?v=e55b0f5';
+import { api, laddaUppFil } from './api.js?v=27d84ad';
+import { bekrafta } from './dialog.js?v=27d84ad';
+import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js?v=27d84ad';
+import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm } from './ovningsbank.js?v=27d84ad';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -152,10 +152,11 @@ export function passMedOvningar({ uid, barn, block }) {
 export function passLaggTill(block) { if (st.redigerar) st.redigerar.block.push(...block); }
 // Från Idag: ett pass som hör till en bokning (Carl 2026-11-24)
 const MANK = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-const bokPass = ({ uid, barn, datum, bokning, langd }) => ({ titel: `Pass ${+datum.slice(8, 10)} ${MANK[+datum.slice(5, 7) - 1]}`, datum, uid, barn, bokning, langd: +langd || 60, block: mall(), delad: false, anteckning: '' });
+const bokPass = ({ uid, barn, datum, bokning, langd, fler = [] }) => ({ fler, titel: `Pass ${+datum.slice(8, 10)} ${MANK[+datum.slice(5, 7) - 1]}`, datum, uid, barn, bokning, langd: +langd || 60, block: mall(), delad: false, anteckning: '' });
 export function passFranBokning(b) { st.redigerar = bokPass(b); }
 export async function passSkapaFranBokning(b) {
-  const r = await sparaPlan(bokPass(b));
+  await passLadda(); // namnen på de andra spelarna
+  const r = await sparaMedFler(bokPass(b));
   if (r.ok) { st.kor = { id: r.plan.id, i: 0 }; }
   return r;
 }
@@ -321,7 +322,7 @@ function flerSpelare(p) {
 const nyttBlockId = () => Math.random().toString(36).slice(2, 8);
 function kopiaFor(p, uid) {
   const block = p.block.map(({ id, klar, tider, resultat, media, film, kommentar, nyKoppling, forraOvning, ...b }) => ({ ...b, id: nyttBlockId() }));
-  return { titel: p.titel, datum: p.datum, uid, barn: klient(uid)?.barn || spelareNamn(uid), block, delad: p.delad, anteckning: p.anteckning, grupp: p.grupp };
+  return { titel: p.titel, datum: p.datum, bokning: p.bokning, langd: p.langd, uid, barn: klient(uid)?.barn || spelareNamn(uid), block, delad: p.delad, anteckning: p.anteckning, grupp: p.grupp };
 }
 // De andra spelarnas pass i samma grupp (eller, för pass utan grupp, samma dag och rubrik), så att Haris kan ta tid
 // på alla i samma övning utan att gå ur Kör-läget (Haris 2026-12-13: "Skulle ta tid på båda idag men blev sådär")
@@ -502,6 +503,19 @@ async function sparaPlan(p) {
   if (r.ok && bankNu() && r.plan.block.some(b => b.ovningId && !ovning(b.ovningId))) bankLaddaOm();
   if (r.ok) { const i = st.planer.findIndex(x => x.id === r.plan.id); if (i >= 0) st.planer[i] = r.plan; else st.planer.unshift(r.plan); }
   return r;
+}
+
+// Ett pass per spelare: det första sparas, sedan en kopia till var och en av de övriga (p.fler)
+async function sparaMedFler(p) {
+  const { fler = [], ...plan1 } = p;
+  if (fler.length && !plan1.grupp) plan1.grupp = 'g' + nyttBlockId();
+  const r = await sparaPlan(plan1);
+  if (!r.ok) return r;
+  const fel = [];
+  // kopiorna får samma övnings-id som det första passet fick när det sparades
+  const kalla = { ...plan1, block: plan1.block.map((b, i) => ({ ...b, ovningId: r.plan.block[i]?.ovningId || '' })) };
+  for (const uid of fler) { const k = await sparaPlan(kopiaFor(kalla, uid)); if (!k.ok) fel.push(klient(uid)?.barn || uid); }
+  return { ...r, fler, fel };
 }
 
 // Stoppuret: läge "en" låser en tid (tidtagning), läge "varv" samlar försök till en bedömning.
@@ -822,14 +836,8 @@ export async function passSubmit(kind, f, fd) {
       p.block = p.block.filter(b => !erTom(b)); st.oppetI = -1;
     }
   }
-  const { fler = [], ...plan1 } = p;
-  if (fler.length && !plan1.grupp) plan1.grupp = 'g' + nyttBlockId();
-  const r = await sparaPlan(plan1);
+  const r = await sparaMedFler(p), { fler = [], fel = [] } = r;
   if (!r.ok) { ui.toast(`Gick inte att spara: ${r.fel}`); return true; }
-  const fel = [];
-  // kopiorna får samma övnings-id som det första passet fick när det sparades
-  const kalla = { ...plan1, block: plan1.block.map((b, i) => ({ ...b, ovningId: r.plan.block[i]?.ovningId || '' })) };
-  for (const uid of fler) { const k = await sparaPlan(kopiaFor(kalla, uid)); if (!k.ok) fel.push(klient(uid)?.barn || uid); }
   const delat = p.delad ? ' och delat med föräldern' : '';
   st.redigerar = null; ui.klientAndrad?.();
   ui.toast(fel.length ? `Sparat, men inte för ${fel.join(', ')}` : fler.length ? `Sparat${delat}: ${fler.length + 1} pass, ett per spelare` : `Sparat${delat}`);

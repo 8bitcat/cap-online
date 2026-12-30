@@ -7,15 +7,15 @@
 // kvar dras bokningarna från det, och en avbokning ger tillbaka passet.
 // Pott (Carl 2026-11-13): Haris sätter in pengar på barnet (eget avtal). Varje bokning kan betalas ur potten; beloppet
 // dras när passet körts. Pass kvar = potten delad med barnets pris just nu.
-import { store } from './store.js?v=e55b0f5';
-import { api, API } from './api.js?v=e55b0f5';
-import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js?v=e55b0f5';
-import { notisStod, pushStod, pushSatt } from './notiser.js?v=e55b0f5';
-import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js?v=e55b0f5';
-import { blockFranMina } from './block.js?v=e55b0f5';
-import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js?v=e55b0f5';
-import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js?v=e55b0f5';
-import { bekrafta } from './dialog.js?v=e55b0f5';
+import { store } from './store.js?v=27d84ad';
+import { api, API } from './api.js?v=27d84ad';
+import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js?v=27d84ad';
+import { notisStod, pushStod, pushSatt } from './notiser.js?v=27d84ad';
+import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js?v=27d84ad';
+import { blockFranMina } from './block.js?v=27d84ad';
+import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js?v=27d84ad';
+import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js?v=27d84ad';
+import { bekrafta } from './dialog.js?v=27d84ad';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAG = ['', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag', 'Söndag'];

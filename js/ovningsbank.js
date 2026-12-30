@@ -3,8 +3,8 @@
 // Haris ändringar (Carl 2026-11-25: "lägga upp nya och ta bort övningar … och lägga till filmer") ligger på servern
 // (/admin/ovningsbank) och läggs ovanpå grundfilen: ändrade övningar ersätter sina original, nya läggs sist och
 // borttagna försvinner. Utan admininloggning visas grundfilen.
-import { api } from './api.js?v=e55b0f5';
-import { store } from './store.js?v=e55b0f5';
+import { api } from './api.js?v=27d84ad';
+import { store } from './store.js?v=27d84ad';
 let bank = null, hamtar = null, grund = null, medAdmin = false;
 export function hamtaBank() {
   if (bank) return Promise.resolve(bank);

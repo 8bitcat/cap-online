@@ -1,22 +1,22 @@
-import { store, today, weekIndex } from './store.js?v=e55b0f5';
-import { VERSION } from './version.js?v=e55b0f5';
-import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js?v=e55b0f5';
-import { loggaUt, hamtaFilmer, filmerNu } from './api.js?v=e55b0f5';
-import { kr } from './swish.js?v=e55b0f5';
-import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js?v=e55b0f5';
-import { serverStatus, statusNu, sparaBarn } from './api.js?v=e55b0f5';
-import { kopplaJamfor } from './passfilm.js?v=e55b0f5';
-import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js?v=e55b0f5';
-import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js?v=e55b0f5';
-import { tiderGlom } from './admin-tider.js?v=e55b0f5';
-import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js?v=e55b0f5';
-import { api } from './api.js?v=e55b0f5';
-import { kalAvsluta } from './kalender.js?v=e55b0f5';
-import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js?v=e55b0f5';
-import { kollaAppVersion } from './appversion.js?v=e55b0f5';
-import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js?v=e55b0f5';
-import { guidePanel, guideView } from './admin-guide.js?v=e55b0f5';
-import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js?v=e55b0f5';
+import { store, today, weekIndex } from './store.js?v=27d84ad';
+import { VERSION } from './version.js?v=27d84ad';
+import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js?v=27d84ad';
+import { loggaUt, hamtaFilmer, filmerNu } from './api.js?v=27d84ad';
+import { kr } from './swish.js?v=27d84ad';
+import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js?v=27d84ad';
+import { serverStatus, statusNu, sparaBarn } from './api.js?v=27d84ad';
+import { kopplaJamfor } from './passfilm.js?v=27d84ad';
+import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js?v=27d84ad';
+import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js?v=27d84ad';
+import { tiderGlom } from './admin-tider.js?v=27d84ad';
+import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js?v=27d84ad';
+import { api } from './api.js?v=27d84ad';
+import { kalAvsluta } from './kalender.js?v=27d84ad';
+import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js?v=27d84ad';
+import { kollaAppVersion } from './appversion.js?v=27d84ad';
+import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js?v=27d84ad';
+import { guidePanel, guideView } from './admin-guide.js?v=27d84ad';
+import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js?v=27d84ad';
 
 const view = document.getElementById('view');
 const nav = document.querySelector('.tabs');
@@ -29,7 +29,7 @@ let timerHandle = null; // stoppuret i "Kör passet"
 const IS_ARTIFACT = document.querySelector('meta[name="cap-env"]')?.content === 'artifact';
 // Versionsstämpel som deploy-pages.py skriver in. Vid start jämförs den med version.json på webben:
 // skiljer de sig har telefonen en cachad version, och då hämtas sidan om och laddas på nytt.
-const STAMP = 'e55b0f5';
+const STAMP = '27d84ad';
 function kollaNyVersion() {
   if (STAMP.startsWith('__') || IS_ARTIFACT) return;
   fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json()).then(async v => {
@@ -1886,7 +1886,7 @@ async function onSubmit(e) {
 /* ---------- Start ---------- */
 
 async function boot() {
-  const res = await fetch('data/content.json?v=e55b0f5', { cache: 'no-cache' });
+  const res = await fetch('data/content.json?v=27d84ad', { cache: 'no-cache' });
   C = await res.json();
   MODS = C.curriculum.levels.flatMap(L => [
     ...L.general.map((m, i) => ({ ...m, level: L.n, track: 'general', index: i })),

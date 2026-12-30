@@ -1,8 +1,8 @@
 // Inspelningar från passen (Carl 2026-10-23: "ljudinspelning eller kameran rakt från appen … filmen sparas på
 // spelaren"). Filen laddas upp till R2 via API:t när lagringen är på. Är den inte det ligger filen kvar i
 // telefonens IndexedDB, och "Ladda upp väntande" skickar upp den senare. Metadata hamnar på klienten (med:<id>).
-import { api, laddaUppFil, API } from './api.js?v=e55b0f5';
-import { store } from './store.js?v=e55b0f5';
+import { api, laddaUppFil, API } from './api.js?v=27d84ad';
+import { store } from './store.js?v=27d84ad';
 
 const DBN = 'cap-media', STORE = 'blobs';
 let r2 = false;
