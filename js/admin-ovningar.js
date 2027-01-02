@@ -1,10 +1,10 @@
 // Admin → Övningar (Carl 2026-10-28: "lägg också till övningsbanken så att Haris kan se den i appen och planera
 // upp ett pass"). Haris söker och filtrerar bland övningarna, ser filmklippet, väljer övningar och gör ett pass av
 // dem åt en klient. Kommer han från ett pass (knappen Ur övningsbanken) läggs de valda i det passet i stället.
-import { hamtaBank, bankNu, blockAv, malNu, sattMal, klippHtml, kopplaKlipp } from './ovningsbank.js?v=5e1f81b';
-import { klienterNu, klienterLadda, klienterLaddade } from './admin-klienter.js?v=5e1f81b';
-import { ovfRaknare } from './admin-ovfragor.js?v=5e1f81b';
-import { passMedOvningar, passLaggTill } from './admin-pass.js?v=5e1f81b';
+import { hamtaBank, bankNu, blockAv, malNu, sattMal, klippHtml, kopplaKlipp } from './ovningsbank.js?v=2d359f4';
+import { klienterNu, klienterLadda, klienterLaddade } from './admin-klienter.js?v=2d359f4';
+import { ovfRaknare } from './admin-ovfragor.js?v=2d359f4';
+import { passMedOvningar, passLaggTill, anvandningText, anvandningLadda, anvandningGammal } from './admin-pass.js?v=2d359f4';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -30,6 +30,7 @@ export function ovningarView() {
   if (!bank) { hamtaBank().then(ui.kvar()); return `<section class="panel"><p class="muted" style="margin:0">Hämtar övningarna…</p></section>`; }
   if (!klienterLaddade()) klienterLadda().then(() => { if (location.hash === '#/admin/ovningar') ui.route(); });
   const mal = malNu(), fr = mal ? null : ovfRaknare();
+  if (anvandningGammal()) anvandningLadda().then(() => { if (location.hash === '#/admin/ovningar') ritaOm(); });
   return `
   ${mal ? '' : `<a class="panel brand ovf-kort" href="#/admin/fragor"><b>✎ Ändra övningsbanken</b><span class="small">Lägg till, ändra, ta bort och koppla filmer${fr?.andrade ? ` · ${fr.andrade} ändrade` : ''} ›</span></a>`}
   ${mal ? `<div class="note small">Du väljer övningar till passet <b>${esc(mal.titel || 'Nytt pass')}</b>${mal.barn ? ` för ${esc(mal.barn)}` : ''}. <a href="#${malTillbaka(mal)}" data-action="ov-avbryt">Tillbaka till passet</a> · <a href="#/admin/ovningar" data-action="ov-glom">välj fritt i stället</a></div>` : ''}
@@ -60,6 +61,7 @@ function kort(o) {
       <div class="grow"><b>${esc(o.namn)}</b><div class="small muted">${esc(meta.join(' · '))}</div></div>
       <button type="button" class="btn ${vald ? 'grad' : 'secondary'} ov-valj" data-action="ov-valj" data-id="${o.id}" aria-pressed="${vald}">${vald ? '✓ Vald' : '+ Välj'}</button>
     </div>
+    ${anvandningText(o.id) ? `<div class="small muted ov-antal">📈 ${anvandningText(o.id)}</div>` : ''}
     <p class="small" style="margin:6px 0 0">${esc(o.desc)}</p>
     ${o.fardighet.length || o.utr.length ? `<div class="ov-taggar">${o.fardighet.map(f => `<span class="chip">${esc(f)}</span>`).join('')}${o.utr.length ? `<span class="small muted">Behövs: ${esc(o.utr.join(', ').toLowerCase())}</span>` : ''}</div>` : ''}
     ${o.film ? (st.oppen === o.id ? klippHtml(o) : `<button type="button" class="film" style="margin-top:8px" data-action="ov-film" data-id="${o.id}">▶ Filmklippet, ${o.film.slut - o.film.start} s ur ${esc(o.film.namn)}</button>`) : ''}

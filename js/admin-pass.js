@@ -1,10 +1,10 @@
 // Admin → Pass: Haris pass för en klient. Block med övningar, samtal, filmning, tidtagning och bedömningar
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
-import { api, laddaUppFil } from './api.js?v=5e1f81b';
-import { bekrafta } from './dialog.js?v=5e1f81b';
-import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js?v=5e1f81b';
-import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm } from './ovningsbank.js?v=5e1f81b';
+import { api, laddaUppFil } from './api.js?v=2d359f4';
+import { bekrafta } from './dialog.js?v=2d359f4';
+import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js?v=2d359f4';
+import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm, bankNy } from './ovningsbank.js?v=2d359f4';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -22,11 +22,18 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
 // Haris klart utan att välja blir det en ny övning när passet sparas, även om namnet redan finns. Ett kopplat moment
 // behåller sin koppling när namnet ändras, tills han trycker «Byt övning» eller väljer ett annat förslag.
 const OVNINGSTYPER = ['ovning', 'film', 'tid', 'bedomning'];
-let anv = null, anvHamtar = null, anvTid = 0;
+let anv = null, anvHamtar = null, anvTid = 0, anvForsok = 0;
 function hamtaAnvandning() {
   if (anv && Date.now() - anvTid < 60000) return Promise.resolve(anv); // äldre än en minut: räkna om, pass kan ha körts
+  if (!anvHamtar) anvForsok = Date.now();
   return anvHamtar ||= api.admin.get('/admin/ovningsbank/anvandning').then(r => { anvHamtar = null; if (r.ok) { anv = new Map(r.ovningar.map(o => [o.id, o])); anvTid = Date.now(); } return anv || new Map(); });
 }
+// «genomförd 13 gånger · senast 22/12», samma ord i sökförslagen och i övningsbanken
+const antalText = a => a?.genomforda ? `genomförd ${a.genomforda} ${a.genomforda === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : '';
+export const anvandningText = id => anv ? antalText(anv.get(id)) || 'inte genomförd än' : '';
+export const anvandningLadda = () => hamtaAnvandning();
+// gick hämtningen inte fram (dåligt nät) görs ett nytt försök tidigast efter 30 s, annars ritades sidan om i en slinga
+export const anvandningGammal = () => !!anvHamtar || ((!anv || Date.now() - anvTid >= 60000) && Date.now() - anvForsok >= 30000);
 const enkel = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 function forslagFor(text) {
   const q = enkel(text);
@@ -41,7 +48,7 @@ function visaForslag(row) {
   if (!ruta || !inp) return;
   const lista = document.activeElement === inp && OVNINGSTYPER.includes(row.dataset.typ) ? forslagFor(inp.value).filter(x => x.o.id !== row.dataset.ov) : [];
   ruta.hidden = !lista.length;
-  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${a?.genomforda ? `genomförd ${a.genomforda} ${a.genomforda === 1 ? 'gång' : 'gånger'}${a.senast ? ` · senast ${dagText(a.senast)}` : ''}` : anv ? 'inte genomförd än' : 'hämtar antal…'}</span></button>`).join('')
+  ruta.innerHTML = lista.map(({ o, a }) => `<button type="button" class="forslag-rad" data-forslag="${esc(o.id)}"><b>${esc(o.namn)}</b><span class="small muted">${antalText(a) || (anv ? 'inte genomförd än' : 'hämtar antal…')}</span></button>`).join('')
     + (lista.length && !row.dataset.ov ? '<div class="forslag-not small muted">Väljer du inget blir det en ny övning.</div>' : '');
 }
 function ritaKoppling(row) {
@@ -499,8 +506,9 @@ function inspelningar(p, b, rec, media) {
 async function sparaPlan(p) {
   const r = p.id ? await api.admin.put(`/admin/plan/${p.id}`, p) : await api.admin.post('/admin/plan', p);
   // en ny övning kan ha registrerats när passet sparades
-  if (r.ok) anv = null;
-  if (r.ok && bankNu() && r.plan.block.some(b => b.ovningId && !ovning(b.ovningId))) bankLaddaOm();
+  if (r.ok) { anv = null; anvForsok = 0; }
+  const nya = r.ok ? r.plan.block.filter(b => b.ovningId && !ovning(b.ovningId)) : [];
+  if (nya.length) { for (const b of nya) bankNy(b.ovningId, b.titel.trim()); bankLaddaOm(); }
   if (r.ok) { const i = st.planer.findIndex(x => x.id === r.plan.id); if (i >= 0) st.planer[i] = r.plan; else st.planer.unshift(r.plan); }
   return r;
 }

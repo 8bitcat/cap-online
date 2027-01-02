@@ -1,10 +1,10 @@
 // Utveckling (Carl 2026-10-23): förälderns sida för spelaren. Nivån Haris satt, bedömningarna som diagram
 // (konbana 32 s → 27 s …), filmerna och ljudet från passen, och passen Haris delat.
-import { store } from './store.js?v=5e1f81b';
-import { minaNu, hamtaMina } from './boka.js?v=5e1f81b';
-import { diagram, sammanfattning } from './diagram.js?v=5e1f81b';
-import { serieJamfor } from './passfilm.js?v=5e1f81b';
-import { passMappar, mappKort, mappInnehall, standardRad, mappSpela } from './passmappar.js?v=5e1f81b';
+import { store } from './store.js?v=2d359f4';
+import { minaNu, hamtaMina } from './boka.js?v=2d359f4';
+import { diagram, sammanfattning } from './diagram.js?v=2d359f4';
+import { serieJamfor } from './passfilm.js?v=2d359f4';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela } from './passmappar.js?v=2d359f4';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];

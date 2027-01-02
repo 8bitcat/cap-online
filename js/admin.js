@@ -1,23 +1,23 @@
 // Adminsidan för Haris (Carl 2026-10-21/23): klientregister, tider, pass, filmer med taggar, stigen, nyhet som push.
-import { store } from './store.js?v=5e1f81b';
-import { VERSION } from './version.js?v=5e1f81b';
-import { api, API, laddaUppFilm, laddaUppPoster, hamtaFilmer } from './api.js?v=5e1f81b';
-import { tiderInit, tiderView, tiderAction, tiderSubmit, tiderGlom, tiderUppdatera } from './admin-tider.js?v=5e1f81b';
-import { swishLank, visaSwish, kr } from './swish.js?v=5e1f81b';
-import { passInit, passView, passAction, passSubmit, passStopur, passStoppa, passFilVald, passBildVald, passGlom } from './admin-pass.js?v=5e1f81b';
-import { stigAdminInit, stigAdminView, stigAdminAction } from './admin-stig.js?v=5e1f81b';
-import { klienterInit, klienterView, klienterAction, klienterSubmit, klienterAfterRender, klienterLadda, klientGlom, klienterUppdatera } from './admin-klienter.js?v=5e1f81b';
-import { ovningarInit, ovningarView, ovningarAction, ovningarAfterRender } from './admin-ovningar.js?v=5e1f81b';
-import { kopplaKlipp } from './ovningsbank.js?v=5e1f81b';
-import { idagInit, idagView, idagAction, idagGlom, idagUppdatera } from './admin-idag.js?v=5e1f81b';
-import { filmbankInit, filmbankView, filmbankAction, filmbankAfterRender, filmbankGlom } from './admin-filmbank.js?v=5e1f81b';
-import { kopplaJamfor } from './passfilm.js?v=5e1f81b';
-import { ovfInit, ovfView, ovfAction, ovfAfterRender } from './admin-ovfragor.js?v=5e1f81b';
-import { lugnt } from './lugnt.js?v=5e1f81b';
-import { guidePanel, guideView } from './admin-guide.js?v=5e1f81b';
-import { sattR2 } from './media.js?v=5e1f81b';
-import { statistikInit, statistikView, statistikAction, statistikGlom } from './admin-statistik.js?v=5e1f81b';
-import { pushAdminAv, pushSatt, pushStod } from './notiser.js?v=5e1f81b';
+import { store } from './store.js?v=2d359f4';
+import { VERSION } from './version.js?v=2d359f4';
+import { api, API, laddaUppFilm, laddaUppPoster, hamtaFilmer } from './api.js?v=2d359f4';
+import { tiderInit, tiderView, tiderAction, tiderSubmit, tiderGlom, tiderUppdatera } from './admin-tider.js?v=2d359f4';
+import { swishLank, visaSwish, kr } from './swish.js?v=2d359f4';
+import { passInit, passView, passAction, passSubmit, passStopur, passStoppa, passFilVald, passBildVald, passGlom } from './admin-pass.js?v=2d359f4';
+import { stigAdminInit, stigAdminView, stigAdminAction } from './admin-stig.js?v=2d359f4';
+import { klienterInit, klienterView, klienterAction, klienterSubmit, klienterAfterRender, klienterLadda, klientGlom, klienterUppdatera } from './admin-klienter.js?v=2d359f4';
+import { ovningarInit, ovningarView, ovningarAction, ovningarAfterRender } from './admin-ovningar.js?v=2d359f4';
+import { kopplaKlipp } from './ovningsbank.js?v=2d359f4';
+import { idagInit, idagView, idagAction, idagGlom, idagUppdatera } from './admin-idag.js?v=2d359f4';
+import { filmbankInit, filmbankView, filmbankAction, filmbankAfterRender, filmbankGlom } from './admin-filmbank.js?v=2d359f4';
+import { kopplaJamfor } from './passfilm.js?v=2d359f4';
+import { ovfInit, ovfView, ovfAction, ovfAfterRender } from './admin-ovfragor.js?v=2d359f4';
+import { lugnt } from './lugnt.js?v=2d359f4';
+import { guidePanel, guideView } from './admin-guide.js?v=2d359f4';
+import { sattR2 } from './media.js?v=2d359f4';
+import { statistikInit, statistikView, statistikAction, statistikGlom } from './admin-statistik.js?v=2d359f4';
+import { pushAdminAv, pushSatt, pushStod } from './notiser.js?v=2d359f4';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -33,7 +33,7 @@ export async function adminInit(deps) {
   // när ett pass sparas/tas bort ska klientsidan hämtas om nästa gång
   ui = { ...deps, klientAndrad: () => { klientGlom(); idagGlom(); filmbankGlom(); statistikGlom(); }, passAndrad: () => { passGlom(); idagGlom(); }, tiderAndrad: () => { tiderGlom(); statistikGlom(); } };
   tiderInit(ui); passInit(ui); idagInit(ui); filmbankInit(ui); ovfInit(ui); bevaka(); stigAdminInit(ui, deps.content); klienterInit(ui); ovningarInit(ui); statistikInit(ui);
-  if (!TAGS) TAGS = await (await fetch('data/taggar.json?v=5e1f81b', { cache: 'no-cache' })).json();
+  if (!TAGS) TAGS = await (await fetch('data/taggar.json?v=2d359f4', { cache: 'no-cache' })).json();
 }
 export const taggar = () => TAGS;
 // Haris ser nya bokningar direkt: när en notis kommer (app.js), när appen kommer tillbaka och var 20:e sekund

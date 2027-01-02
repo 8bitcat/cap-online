@@ -4,9 +4,10 @@
 // upp en ny. Det han sparar gäller direkt överallt i admin (Övningar, planera pass, kör-läget): servern
 // (/admin/ovningsbank) lägger hans övningar ovanpå data/ovningsbank.json (js/ovningsbank.js). Flera val på allt
 // (Carl: "man ska alltid välja fler"). Allmänna frågor om övningarna sparas för sig (/admin/ovfragor/allmant).
-import { api, laddaUppFilm } from './api.js?v=5e1f81b';
-import { bankNu, bankLaddaOm, bankMedAndringar, bankSatt, bankBort, grundOvning } from './ovningsbank.js?v=5e1f81b';
-import { kanKomprimera, filmaKomprimerat, mb } from './media.js?v=5e1f81b';
+import { api, laddaUppFilm } from './api.js?v=2d359f4';
+import { bankNu, bankLaddaOm, bankMedAndringar, bankSatt, bankBort, grundOvning } from './ovningsbank.js?v=2d359f4';
+import { anvandningText, anvandningLadda, anvandningGammal } from './admin-pass.js?v=2d359f4';
+import { kanKomprimera, filmaKomprimerat, mb } from './media.js?v=2d359f4';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el = document) => el.querySelector(s);
@@ -209,6 +210,7 @@ export function ovfView(id) {
     return `<section>
       <a class="back" href="#/admin/fragor">‹ Alla övningar</a>
       <div class="eyebrow">${o.egen ? 'Egen övning' : `Övning ${i + 1} av ${ov.length}`}${o.kalla && !o.egen ? ` · ${esc(o.kalla)}` : ''}</div><h1 style="margin:0">${esc(v.namn || o.namn)}</h1>
+      ${anvandningText(o.id) ? `<p class="small muted ov-antal" style="margin:4px 0 0">📈 ${anvandningText(o.id)}</p>` : ''}
     </section>
     <div class="ovf-redigera">${filmPanel(v, id)}
     <section class="panel ovf-form" id="ovfFalt" data-id="${esc(id)}">${falt(v)}</section></div>
@@ -229,6 +231,7 @@ export function ovfView(id) {
       <div class="field"><label for="ovf-mer">Något annat om övningarna eller passen?</label><textarea id="ovf-mer">${esc(a.mer || '')}</textarea></div></section>
       <section><button class="btn grad block" data-action="ovf-sparaallm">Spara svaren</button></section>`;
   }
+  if (anvandningGammal()) anvandningLadda().then(() => { if (location.hash === '#/admin/fragor' && document.activeElement?.id !== 'ovfSok') ritaOm(); });
   const ord = st.sok.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const sokText = o => [o.namn, o.desc, o.typ, ...(o.typer || []), ...(o.fardighet || []), ...(o.faser || []), o.fas, o.kommentar].filter(Boolean).join(' ').toLowerCase();
   const passar = o => (st.filter === 'alla' || (st.filter === 'utanfilm' ? !o.film : st.filter === 'kvar' ? !status(o) : !!status(o))) && ord.every(w => sokText(o).includes(w));
@@ -240,7 +243,7 @@ export function ovfView(id) {
     if (!rad.length) continue;
     html += `<div class="section-head" style="margin-top:14px"><h3 style="margin:0">${titel}</h3><span class="small muted">${alla.length}</span></div><ul class="list">`;
     html += rad.map(o => { const s = status(o);
-      return `<li class="row"><a class="grow" href="#/admin/fragor/${o.id}"><b>${o.film ? '🎥 ' : ''}${esc(o.namn)}</b><div class="small muted">${esc([o.typ !== 'Övning' ? o.typ : '', o.tid ? `${o.tid} min` : '', nivor({ niva: o.nivor?.length ? o.nivor : o.niva }).length ? `nivå ${nivor({ niva: o.nivor?.length ? o.nivor : o.niva }).join(', ')}` : ''].filter(Boolean).join(' · '))}</div></a>
+      return `<li class="row"><a class="grow" href="#/admin/fragor/${o.id}"><b>${o.film ? '🎥 ' : ''}${esc(o.namn)}</b><div class="small muted">${esc([o.typ !== 'Övning' ? o.typ : '', o.tid ? `${o.tid} min` : '', nivor({ niva: o.nivor?.length ? o.nivor : o.niva }).length ? `nivå ${nivor({ niva: o.nivor?.length ? o.nivor : o.niva }).join(', ')}` : ''].filter(Boolean).join(' · '))}</div>${anvandningText(o.id) ? `<div class="small muted ov-antal">📈 ${anvandningText(o.id)}</div>` : ''}</a>
         ${s ? `<span class="ovf-pill ${s === 'ny' ? 'osaker' : 'klar'}">${s === 'ny' ? 'Ny' : 'Ändrad'}</span>` : '<span class="small muted">Ändra ›</span>'}</li>`; }).join('') + '</ul>';
   }
   return html + '</section>';

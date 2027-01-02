@@ -3,26 +3,39 @@
 // Haris ändringar (Carl 2026-11-25: "lägga upp nya och ta bort övningar … och lägga till filmer") ligger på servern
 // (/admin/ovningsbank) och läggs ovanpå grundfilen: ändrade övningar ersätter sina original, nya läggs sist och
 // borttagna försvinner. Utan admininloggning visas grundfilen.
-import { api } from './api.js?v=5e1f81b';
-import { store } from './store.js?v=5e1f81b';
-let bank = null, hamtar = null, grund = null, medAdmin = false;
+import { api } from './api.js?v=2d359f4';
+import { store } from './store.js?v=2d359f4';
+let bank = null, hamtar = null, grund = null, medAdmin = false, gammal = false, varv = 0;
+// gammal = banken måste läsas om: den sparade kopian används tills ett nytt svar har kommit. Gick svaret inte fram (dåligt
+// nät på planen) försöker nästa anrop igen, så att egna övningar inte saknas tills appen startas om (Haris 2026-12-31).
 export function hamtaBank() {
-  if (bank) return Promise.resolve(bank);
-  return hamtar ||= (async () => {
+  if (bank && !gammal) return Promise.resolve(bank);
+  if (hamtar) return hamtar;
+  const nr = varv;
+  const p = (async () => {
     try {
       grund = grund || (await (await fetch('data/ovningsbank.json', { cache: 'no-cache' })).json()).ovningar || [];
       const r = store.admin ? await api.admin.get('/admin/ovningsbank') : null;
+      if (nr !== varv) return hamtaBank(); // något sparades medan svaret var på väg: det här är redan gammalt
+      const missade = !!store.admin && !r?.ok;
+      if (missade && bank) return bank;
       const andr = r?.ok ? r.ovningar || {} : {}, borta = new Set(r?.ok ? r.borta || [] : []);
-      medAdmin = !!r?.ok;
+      medAdmin = !!r?.ok; gammal = missade;
       const ut = grund.filter(o => !borta.has(o.id)).map(o => andr[o.id] ? { ...o, ...andr[o.id] } : o);
       for (const [id, o] of Object.entries(andr)) if (!grund.some(g => g.id === id) && !borta.has(id)) ut.push(o);
       return (bank = ut);
-    } catch { return []; } finally { hamtar = null; }
+    } catch { return bank || []; } finally { if (nr === varv) hamtar = null; }
   })();
+  return (hamtar = p);
 }
-export const bankLaddaOm = () => { bank = null; return hamtaBank(); };
+export const bankLaddaOm = () => { varv++; hamtar = null; gammal = true; return hamtaBank(); };
 // banken med Haris ändringar (läses om bara om den hämtades utan admininloggning)
-export const bankMedAndringar = () => bank && medAdmin ? Promise.resolve(bank) : bankLaddaOm();
+export const bankMedAndringar = () => bank && medAdmin && !gammal ? Promise.resolve(bank) : bankLaddaOm();
+// en övning som servern just skapade när passet sparades finns direkt i förslagen, innan banken har lästs om
+export function bankNy(id, namn) {
+  if (!bank || bank.some(o => o.id === id)) return;
+  bank = [...bank, { id, namn, desc: '', typ: 'Övning', egen: true, position: 'Alla', fardighet: [], utr: [] }];
+}
 export const grundOvning = id => grund?.find(o => o.id === id) || null;
 export function bankSatt(o) { if (!bank) return; const i = bank.findIndex(x => x.id === o.id); const g = grundOvning(o.id); const ny = g ? { ...g, ...o } : o; if (i >= 0) bank[i] = ny; else bank.push(ny); }
 export function bankBort(id) { if (bank) bank = bank.filter(o => o.id !== id); }
