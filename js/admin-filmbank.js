@@ -1,10 +1,10 @@
 // Admin → Filmbank (Carl 2026-11-24): alla filmer och ljud från passen på ett ställe, "material för sin
 // marknadsföring". Haris märker de bästa med ⭐, laddar ner dem, jämför första och senaste filmen av en bedömning
 // och tar bort gamla filmer när lagringen börjar bli full (gratis upp till 10 GB, uppladdningar stoppas vid 9 GB).
-// Samtycke till marknadsföring sköter Haris själv med föräldrarna (Carl 2026-11-24).
-import { passMappar, mappKort, mappInnehall } from './passmappar.js?v=2d359f4';
-import { api } from './api.js?v=2d359f4';
-import { filmMedTid, jamforHtml, fmtSek, fmtDag } from './passfilm.js?v=2d359f4';
+// Svaret om sociala medier lämnas i appen och visas på varje film (Haris 2027-01-02).
+import { passMappar, mappKort, mappInnehall } from './passmappar.js?v=4745cab';
+import { api } from './api.js?v=4745cab';
+import { filmMedTid, jamforHtml, fmtSek, fmtDag } from './passfilm.js?v=4745cab';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const gb = b => `${(b / 1e9).toLocaleString('sv-SE', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`;
@@ -42,7 +42,7 @@ function kort(m) {
     ${!m.url ? `<div class="small muted">${m.typ === 'audio' ? '🎙' : '🎥'} Ligger kvar på telefonen</div>`
       : m.typ === 'audio' ? `<audio controls preload="none" src="${esc(m.url)}" style="width:100%"></audio>`
       : filmMedTid({ url: m.url, poster: m.poster, etikett })}
-    <div class="fb-meta small"><b>${esc(m.barn)}</b> · ${esc(m.moment || m.titel || m.namn)}<div class="muted">${fmtDag(m.plan?.datum || m.t)}${m.sek ? ` · ${Math.round(m.sek)} s` : ''}${m.storlek ? ` · ${mb(m.storlek)}` : ''}${m.delad ? '' : ' · inte delad'}</div></div>
+    <div class="fb-meta small"><b>${esc(m.barn)}</b> · ${esc(m.moment || m.titel || m.namn)}<div class="muted">${fmtDag(m.plan?.datum || m.t)}${m.sek ? ` · ${Math.round(m.sek)} s` : ''}${m.storlek ? ` · ${mb(m.storlek)}` : ''}${m.delad ? '' : ' · inte delad'}</div><div>${m.some === 'ja' ? '✅ Får synas på sociala medier' : m.some === 'nej' ? '⛔ Får inte synas på sociala medier' : '❔ Inte svarat om sociala medier'}</div></div>
     <div class="fb-knappar">
       <button class="film" data-action="fb-marknad" data-kid="${m.klientId}" data-id="${m.id}" title="Till marknadsföring">${m.marknad ? '⭐ Vald' : '☆ Välj'}</button>
       ${m.url ? `<a class="film" href="${esc(m.url)}" download="${esc(m.namn || 'film.mp4')}" target="_blank" rel="noopener">⬇ Ladda ner</a>` : ''}

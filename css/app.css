@@ -1078,3 +1078,6 @@ body.inloggning .login-skarm { min-height: calc(100dvh - 40px); }
 .koppling { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; }
 .koppling:empty { display: none; }
 .koppling-knapp { background: none; border: 0; padding: 4px 0; color: var(--brand); font: inherit; cursor: pointer; }
+
+/* samtycket till sociala medier i registreringen */
+.some-ruta { margin: 14px 0; padding: 14px; border: 1px solid var(--brand); }

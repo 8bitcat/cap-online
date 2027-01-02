@@ -1,7 +1,7 @@
 // Klient mot CAP API (server/cap-api): konton med kod, filmer med taggar, admin.
-import { store } from './store.js?v=2d359f4';
-import { kalAvsluta } from './kalender.js?v=2d359f4';
-import { blockRensa } from './block.js?v=2d359f4';
+import { store } from './store.js?v=4745cab';
+import { kalAvsluta } from './kalender.js?v=4745cab';
+import { blockRensa } from './block.js?v=4745cab';
 
 // Lokalt (localhost) kan API:t pekas om till wrangler dev med localStorage cap_api, för tester utan riktiga sms
 export const API = (() => {
@@ -77,6 +77,14 @@ export async function sparaBarn(d) {
   if (!store.session?.token) return { ok: false };
   const r = await api.put('/mina/barn', d, store.session.token);
   if (r.ok) store.session = { ...store.session, user: r.user };
+  return r;
+}
+// Får synas på sociala medier: 'ja' eller 'nej'
+export async function sparaSome(some) {
+  if (!store.session?.token) return { ok: false };
+  const r = await api.put('/mina/some', { some }, store.session.token);
+  // en förälder nummer två behåller sitt eget namn och nummer i sessionen
+  if (r.ok) store.session = { ...store.session, user: { ...store.session.user, some: r.user.some } };
   return r;
 }
 // Serverns läge: sms på/av, länken till appen

@@ -1,11 +1,11 @@
 // Inställningar (Carl 2026-11-22: "en inställningssida … där man ska kunna justera alla tillåtelser"). Samlar
 // telefonens tillåtelser (notiser, kalendern, kamera, mikrofon, bilder), påminnelserna och kontot på ett ställe.
 // En nekad tillåtelse kan bara ändras i iPhonens Inställningar; knappen Öppna Inställningar går dit (app-settings:).
-import { store, arSpelare } from './store.js?v=2d359f4';
-import { api, API } from './api.js?v=2d359f4';
-import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js?v=2d359f4';
-import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js?v=2d359f4';
-import { minaNu, hamtaMina } from './boka.js?v=2d359f4';
+import { store, arSpelare } from './store.js?v=4745cab';
+import { api, API, sparaSome } from './api.js?v=4745cab';
+import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js?v=4745cab';
+import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js?v=4745cab';
+import { minaNu, hamtaMina } from './boka.js?v=4745cab';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ios = () => !!window.Capacitor?.isNativePlatform?.();
@@ -197,6 +197,7 @@ export function installningarPage() {
     <p class="small" style="margin:8px 0 0"><a href="#/notiser">Notiserna från Haris ›</a></p>
   </section>` : ''}
   ${inloggad && k && !arSpelare() ? barnPanel() + foraldrarPanel() : ''}
+  ${inloggad && k ? somePanel(k.some || store.session.user?.some || '') : ''}
   <section class="panel inst-panel">
     <h3>Konto</h3>
     ${inloggad ? `<p class="small" style="margin:0 0 10px">Inloggad som ${esc(store.session.user?.namn || (arSpelare() ? 'spelare' : 'förälder'))}${store.session.user?.telefon ? ` · ${esc(visaTel(store.session.user.telefon))}` : ''}${k?.barn ? ` · ${esc(k.barn)}` : ''}</p>
@@ -204,6 +205,15 @@ export function installningarPage() {
     <div class="btn-row two" style="margin:0"><a class="btn secondary" href="#/losen">🔑 Byt lösenord</a><button class="btn secondary" data-action="logga-ut">Logga ut</button></div>
     <p class="small" style="margin:12px 0 0"><a href="#/radera">Radera mitt konto</a></p>`
     : '<a class="btn grad block" href="#/login">Logga in</a>'}
+  </section>`;
+}
+
+// Samtycket till sociala medier (Haris 2027-01-02): går att ge och ta tillbaka här
+function somePanel(vald) {
+  return `<section class="panel inst-panel" id="some">
+    <h3>Sociala medier</h3>
+    <p class="small" style="margin:0 0 10px">Är det okej att ${arSpelare() ? 'du' : 'barnet'} syns på bilder och filmer i Complete Athletic Performance sociala medier?${vald ? '' : ' <b>Du har inte svarat än.</b>'}</p>
+    <div class="options">${[['ja', 'Ja, jag godkänner'], ['nej', 'Nej, jag godkänner inte']].map(([v, t]) => `<label><input type="radio" name="some" value="${v}" data-action="inst-some" ${vald === v ? 'checked' : ''}>${t}</label>`).join('')}</div>
   </section>`;
 }
 
@@ -281,6 +291,12 @@ export async function installningarAction(action, el) {
     appVersion().then(v => { if (v) store.notiser = { ...store.notiser, introVer: v }; });
     kalFragat();
     ui.go('/'); return true;
+  }
+  if (action === 'inst-some') {
+    const r = await sparaSome(el.value);
+    if (r.ok) await hamtaMina(true);
+    toast(r.ok ? 'Svaret är sparat' : `Gick inte att spara: ${r.fel || 'okänt fel'}`);
+    ui.route(); return true;
   }
   if (action === 'inst-push') {
     const r = await pushSatt(el.dataset.pa === '1');

@@ -1,22 +1,22 @@
-import { store, today, weekIndex, arSpelare } from './store.js?v=2d359f4';
-import { VERSION } from './version.js?v=2d359f4';
-import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js?v=2d359f4';
-import { loggaUt, hamtaFilmer, filmerNu } from './api.js?v=2d359f4';
-import { kr } from './swish.js?v=2d359f4';
-import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js?v=2d359f4';
-import { serverStatus, statusNu, sparaBarn } from './api.js?v=2d359f4';
-import { kopplaJamfor } from './passfilm.js?v=2d359f4';
-import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js?v=2d359f4';
-import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js?v=2d359f4';
-import { tiderGlom } from './admin-tider.js?v=2d359f4';
-import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js?v=2d359f4';
-import { api } from './api.js?v=2d359f4';
-import { kalAvsluta } from './kalender.js?v=2d359f4';
-import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js?v=2d359f4';
-import { kollaAppVersion } from './appversion.js?v=2d359f4';
-import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js?v=2d359f4';
-import { guidePanel, guideView } from './admin-guide.js?v=2d359f4';
-import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js?v=2d359f4';
+import { store, today, weekIndex, arSpelare } from './store.js?v=4745cab';
+import { VERSION } from './version.js?v=4745cab';
+import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js?v=4745cab';
+import { loggaUt, hamtaFilmer, filmerNu } from './api.js?v=4745cab';
+import { kr } from './swish.js?v=4745cab';
+import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js?v=4745cab';
+import { serverStatus, statusNu, sparaBarn, sparaSome } from './api.js?v=4745cab';
+import { kopplaJamfor } from './passfilm.js?v=4745cab';
+import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js?v=4745cab';
+import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js?v=4745cab';
+import { tiderGlom } from './admin-tider.js?v=4745cab';
+import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js?v=4745cab';
+import { api } from './api.js?v=4745cab';
+import { kalAvsluta } from './kalender.js?v=4745cab';
+import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js?v=4745cab';
+import { kollaAppVersion } from './appversion.js?v=4745cab';
+import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js?v=4745cab';
+import { guidePanel, guideView } from './admin-guide.js?v=4745cab';
+import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js?v=4745cab';
 
 const view = document.getElementById('view');
 const nav = document.querySelector('.tabs');
@@ -29,7 +29,7 @@ let timerHandle = null; // stoppuret i "Kör passet"
 const IS_ARTIFACT = document.querySelector('meta[name="cap-env"]')?.content === 'artifact';
 // Versionsstämpel som deploy-pages.py skriver in. Vid start jämförs den med version.json på webben:
 // skiljer de sig har telefonen en cachad version, och då hämtas sidan om och laddas på nytt.
-const STAMP = '2d359f4';
+const STAMP = '4745cab';
 function kollaNyVersion() {
   if (STAMP.startsWith('__') || IS_ARTIFACT) return;
   fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json()).then(async v => {
@@ -604,6 +604,16 @@ function moduleCard(m) {
 // inbjudna föräldrar och konton med syskon är alltid förälder
 const kanValjaRoll = () => !store.session?.user?.foralderId && !(minaNu().familj?.length > 1);
 
+// Får vi visa bilder och filmer på sociala medier? (Haris 2027-01-02). Måste besvaras, går att ändra i Inställningar.
+function someRuta(du) {
+  const vald = store.session.user.some || '';
+  return `<div class="panel some-ruta">
+    <span class="label">Sociala medier</span>
+    <p class="small" style="margin:4px 0 10px">Är det okej att ${du ? 'du' : 'barnet'} syns på bilder och filmer i Complete Athletic Performance sociala medier? Du kan ändra svaret när du vill under Inställningar.${kanValjaRoll() ? ' Är du spelare och under 18 år, fråga din förälder först.' : ''}</p>
+    <div class="options">${[['ja', 'Ja, jag godkänner'], ['nej', 'Nej, jag godkänner inte']].map(([v, t]) => `<label><input type="radio" name="some" value="${v}" required ${vald === v ? 'checked' : ''}>${t}</label>`).join('')}</div>
+  </div>`;
+}
+
 function start(step) {
   step = Number(step) || 1;
   const d = Object.assign({}, store.profile || {}, store.draft);
@@ -631,6 +641,7 @@ function start(step) {
       <div class="field"><label for="efternamn">Efternamn</label><input type="text" id="efternamn" name="efternamn" value="${esc(d.efternamn || '')}" placeholder="T.ex. Andersson" autocomplete="off" autocapitalize="words" required></div>
       <div class="field"><label for="fodd">Födelseår</label>
         <select id="fodd" name="fodd" required><option value="" ${foddVald ? '' : 'selected'} disabled>Välj år</option>${fodda.map(y => `<option value="${y}" ${String(foddVald) === String(y) ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+      ${store.session?.user?.klientId ? someRuta(du) : ''}
       <button class="btn grad block" type="submit">${store.profile ? 'Spara' : 'Kom igång ›'}</button>
     </form>
   </section>`;
@@ -1835,6 +1846,9 @@ async function onSubmit(e) {
     if (store.session?.user?.klientId) {
       const r = await sparaBarn({ barn: name, efternamn, fodd, roll });
       if (!r.ok && !r.offline) toast(`Kunde inte spara hos Haris: ${r.fel || 'okänt fel'}`);
+      // efter barnets uppgifter, så att servern vet om det är spelaren själv som svarat
+      const some = String(fd.get('some') || '');
+      if (some) { const s = await sparaSome(some); if (!s.ok) toast('Svaret om sociala medier sparades inte. Svara igen under Inställningar.'); }
     }
     // nytt konto: sista steget samlar alla frågor om lov (notiser, kalendern, påminnelser) på en sida
     if (isNew) { paminnUppdatera(); celebrate(before, `Välkommen, ${name}!`); go(store.notiser.intro ? '/' : INTRO); }
@@ -1894,7 +1908,7 @@ async function onSubmit(e) {
 /* ---------- Start ---------- */
 
 async function boot() {
-  const res = await fetch('data/content.json?v=2d359f4', { cache: 'no-cache' });
+  const res = await fetch('data/content.json?v=4745cab', { cache: 'no-cache' });
   C = await res.json();
   MODS = C.curriculum.levels.flatMap(L => [
     ...L.general.map((m, i) => ({ ...m, level: L.n, track: 'general', index: i })),

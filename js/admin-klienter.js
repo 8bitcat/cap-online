@@ -1,14 +1,14 @@
 // Admin → Klienter (Carl 2026-10-23): kundregistret. Haris lägger in en ny kund med mobilnummer och skickar
 // länken som sms, bokar tider åt befintliga kunder, höjer och sänker nivån, planerar pass för personen och ser
 // bedömningarna över tid som diagram. Samma sida på datorn och i appen.
-import { api } from './api.js?v=2d359f4';
-import { lugnt } from './lugnt.js?v=2d359f4';
-import { BLOCK } from './block.js?v=2d359f4';
-import { diagram, sammanfattning } from './diagram.js?v=2d359f4';
-import { betalStatus, kr } from './swish.js?v=2d359f4';
-import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js?v=2d359f4';
-import { saldoHistorik } from './saldo.js?v=2d359f4';
-import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js?v=2d359f4';
+import { api } from './api.js?v=4745cab';
+import { lugnt } from './lugnt.js?v=4745cab';
+import { BLOCK } from './block.js?v=4745cab';
+import { diagram, sammanfattning } from './diagram.js?v=4745cab';
+import { betalStatus, kr } from './swish.js?v=4745cab';
+import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js?v=4745cab';
+import { saldoHistorik } from './saldo.js?v=4745cab';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js?v=4745cab';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -171,6 +171,12 @@ function kundForm(k) {
 
 /* ---------- klientsidan ---------- */
 
+// Får synas på sociala medier (Haris 2027-01-02)
+function someRad(k) {
+  const t = k.some === 'ja' ? '✅ <b>Får synas</b> på sociala medier' : k.some === 'nej' ? '⛔ <b>Får inte synas</b> på sociala medier' : '❔ Inte svarat om sociala medier';
+  return `<p class="small" id="someRad" style="margin:8px 0 0">${t}${k.some && k.someTid ? ` · svarade ${esc(k.someTid.slice(0, 10))}` : ''}${k.some === 'ja' && k.someSjalvUnder18 ? '<br><span style="color:var(--warn)">Spelaren är under 18 och svarade själv. Stäm av med en förälder.</span>' : ''}</p>`;
+}
+
 function klientSida() {
   const d = st.vald, k = d.klient;
   // saldoläget: ett pass räknas som kört när passtiden har gått (då dras det, och kan markeras "blev inte av")
@@ -200,6 +206,7 @@ function klientSida() {
     <h1 style="margin-bottom:4px">${esc(helt(k) || 'Barnets namn saknas')}</h1>${k.barn ? '' : `<p class="small muted" style="margin:0 0 6px">Föräldern fyller i barnets namn och födelseår första gången hen loggar in.</p>`}
     <p class="muted small" style="margin:0">${esc(POS[k.position] || '')}${k.fodd ? ` · ${alder(k.fodd)} (${k.fodd})` : ''}${k.lag ? ` · ${esc(k.lag)}` : ''}<br>
       ${k.roll === 'spelare' ? '<b>Spelare</b>, sköter sitt eget konto' : esc(k.foralder || 'Förälder')} · <a href="tel:${esc(k.telefon)}">${esc(visaTel(k.telefon))}</a>${k.email ? ` · <a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''}</p>
+    ${someRad(d.huvud?.klient || k)}
     <div class="btn-row two" style="margin-top:14px">
       <a class="btn grad" href="#/admin/pass/ny/${k.id}">⚽ Planera nytt pass</a>
       <a class="btn secondary" href="#/admin/klient/${k.id}/boka">📅 Boka en tid</a>

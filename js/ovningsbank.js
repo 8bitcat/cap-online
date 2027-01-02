@@ -3,8 +3,8 @@
 // Haris ändringar (Carl 2026-11-25: "lägga upp nya och ta bort övningar … och lägga till filmer") ligger på servern
 // (/admin/ovningsbank) och läggs ovanpå grundfilen: ändrade övningar ersätter sina original, nya läggs sist och
 // borttagna försvinner. Utan admininloggning visas grundfilen.
-import { api } from './api.js?v=2d359f4';
-import { store } from './store.js?v=2d359f4';
+import { api } from './api.js?v=4745cab';
+import { store } from './store.js?v=4745cab';
 let bank = null, hamtar = null, grund = null, medAdmin = false, gammal = false, varv = 0;
 // gammal = banken måste läsas om: den sparade kopian används tills ett nytt svar har kommit. Gick svaret inte fram (dåligt
 // nät på planen) försöker nästa anrop igen, så att egna övningar inte saknas tills appen startas om (Haris 2026-12-31).
