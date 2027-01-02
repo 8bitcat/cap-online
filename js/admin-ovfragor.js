@@ -4,10 +4,10 @@
 // upp en ny. Det han sparar gäller direkt överallt i admin (Övningar, planera pass, kör-läget): servern
 // (/admin/ovningsbank) lägger hans övningar ovanpå data/ovningsbank.json (js/ovningsbank.js). Flera val på allt
 // (Carl: "man ska alltid välja fler"). Allmänna frågor om övningarna sparas för sig (/admin/ovfragor/allmant).
-import { api, laddaUppFilm } from './api.js?v=4745cab';
-import { bankNu, bankLaddaOm, bankMedAndringar, bankSatt, bankBort, grundOvning } from './ovningsbank.js?v=4745cab';
-import { anvandningText, anvandningLadda, anvandningGammal } from './admin-pass.js?v=4745cab';
-import { kanKomprimera, filmaKomprimerat, mb } from './media.js?v=4745cab';
+import { api, laddaUppFilm } from './api.js?v=8716f6d';
+import { bankNu, bankLaddaOm, bankMedAndringar, bankSatt, bankBort, grundOvning } from './ovningsbank.js?v=8716f6d';
+import { anvandningText, anvandningLadda, anvandningGammal } from './admin-pass.js?v=8716f6d';
+import { kanKomprimera, filmaKomprimerat, mb } from './media.js?v=8716f6d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el = document) => el.querySelector(s);

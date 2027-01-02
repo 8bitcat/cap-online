@@ -2,9 +2,9 @@
 // marknadsföring". Haris märker de bästa med ⭐, laddar ner dem, jämför första och senaste filmen av en bedömning
 // och tar bort gamla filmer när lagringen börjar bli full (gratis upp till 10 GB, uppladdningar stoppas vid 9 GB).
 // Svaret om sociala medier lämnas i appen och visas på varje film (Haris 2027-01-02).
-import { passMappar, mappKort, mappInnehall } from './passmappar.js?v=4745cab';
-import { api } from './api.js?v=4745cab';
-import { filmMedTid, jamforHtml, fmtSek, fmtDag } from './passfilm.js?v=4745cab';
+import { passMappar, mappKort, mappInnehall } from './passmappar.js?v=8716f6d';
+import { api } from './api.js?v=8716f6d';
+import { filmMedTid, jamforHtml, fmtSek, fmtDag } from './passfilm.js?v=8716f6d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const gb = b => `${(b / 1e9).toLocaleString('sv-SE', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`;

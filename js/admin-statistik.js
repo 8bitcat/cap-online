@@ -1,8 +1,8 @@
 // Admin → Statistik (Carl 2026-12-08: "en statistiksida för haris … där han kan se dagar veckor månader, nya kunder
 // bokade pass osv"). Servern ger råa händelser med datum (/admin/statistik), här räknas de ihop per dag, vecka eller
 // månad. Siffrorna för vald period jämförs med perioden före, och staplarna visar pass per period bakåt i tiden.
-import { api } from './api.js?v=4745cab';
-import { kr } from './swish.js?v=4745cab';
+import { api } from './api.js?v=8716f6d';
+import { kr } from './swish.js?v=8716f6d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];

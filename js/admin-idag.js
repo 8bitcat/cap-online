@@ -2,8 +2,8 @@
 // filmat och med vilket barn, det läser vi ur att det är ett pass för den bokningen"). Haris bokade tider från i
 // förrgår till om en vecka. Varje bokat barn får ett pass som hör till just den bokningen (plan.bokning {v, slot}),
 // så allt som filmas och mäts i passet hamnar på rätt barn och rätt dag.
-import { api } from './api.js?v=4745cab';
-import { passFranBokning, passSkapaFranBokning } from './admin-pass.js?v=4745cab';
+import { api } from './api.js?v=8716f6d';
+import { passFranBokning, passSkapaFranBokning } from './admin-pass.js?v=8716f6d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAGAR = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];

@@ -1,10 +1,10 @@
 // Admin → Pass: Haris pass för en klient. Block med övningar, samtal, filmning, tidtagning och bedömningar
 // (flera försök med stoppur, medeltiden sparas på spelaren). I kör-läget kan varje block filmas eller spelas
 // in som ljud direkt från appen. Passet delas med föräldern. Filmer kan bli delar i Träna själv.
-import { api, laddaUppFil } from './api.js?v=4745cab';
-import { bekrafta } from './dialog.js?v=4745cab';
-import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js?v=4745cab';
-import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm, bankNy } from './ovningsbank.js?v=4745cab';
+import { api, laddaUppFil } from './api.js?v=8716f6d';
+import { bekrafta } from './dialog.js?v=8716f6d';
+import { sparaInspelning, startaLjud, kanSpelaInLjud, lokalUrl, r2Pa, sattR2, kanKomprimera, filmaKomprimerat, mb, laddaUppEn, taBortLokal } from './media.js?v=8716f6d';
+import { sattMal, ovning, bankNu, hamtaBank, klippHtml, bankLaddaOm, bankNy } from './ovningsbank.js?v=8716f6d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);

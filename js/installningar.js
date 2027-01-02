@@ -1,11 +1,11 @@
 // Inställningar (Carl 2026-11-22: "en inställningssida … där man ska kunna justera alla tillåtelser"). Samlar
 // telefonens tillåtelser (notiser, kalendern, kamera, mikrofon, bilder), påminnelserna och kontot på ett ställe.
 // En nekad tillåtelse kan bara ändras i iPhonens Inställningar; knappen Öppna Inställningar går dit (app-settings:).
-import { store, arSpelare } from './store.js?v=4745cab';
-import { api, API, sparaSome } from './api.js?v=4745cab';
-import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js?v=4745cab';
-import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js?v=4745cab';
-import { minaNu, hamtaMina } from './boka.js?v=4745cab';
+import { store, arSpelare } from './store.js?v=8716f6d';
+import { api, API, sparaSome } from './api.js?v=8716f6d';
+import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js?v=8716f6d';
+import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js?v=8716f6d';
+import { minaNu, hamtaMina } from './boka.js?v=8716f6d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ios = () => !!window.Capacitor?.isNativePlatform?.();
