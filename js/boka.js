@@ -7,15 +7,15 @@
 // kvar dras bokningarna från det, och en avbokning ger tillbaka passet.
 // Pott (Carl 2026-11-13): Haris sätter in pengar på barnet (eget avtal). Varje bokning kan betalas ur potten; beloppet
 // dras när passet körts. Pass kvar = potten delad med barnets pris just nu.
-import { store } from './store.js?v=27d84ad';
-import { api, API } from './api.js?v=27d84ad';
-import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js?v=27d84ad';
-import { notisStod, pushStod, pushSatt } from './notiser.js?v=27d84ad';
-import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js?v=27d84ad';
-import { blockFranMina } from './block.js?v=27d84ad';
-import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js?v=27d84ad';
-import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js?v=27d84ad';
-import { bekrafta } from './dialog.js?v=27d84ad';
+import { store } from './store.js?v=5e1f81b';
+import { api, API } from './api.js?v=5e1f81b';
+import { swishLank, visaSwish, bokningsMeddelande, paketMeddelande, kr } from './swish.js?v=5e1f81b';
+import { notisStod, pushStod, pushSatt } from './notiser.js?v=5e1f81b';
+import { kalSynk, kalStod, kalLage, kalAv, sattRestid } from './kalender.js?v=5e1f81b';
+import { blockFranMina } from './block.js?v=5e1f81b';
+import { filmMedTid, serieJamfor, fmtDag } from './passfilm.js?v=5e1f81b';
+import { saldoRuta, saldoHistorik, saldoRubrik, saldoForklaring } from './saldo.js?v=5e1f81b';
+import { bekrafta } from './dialog.js?v=5e1f81b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAG = ['', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag', 'Söndag'];
@@ -82,6 +82,8 @@ export async function hamtaMina(tvinga = false, bakgrund = false) {
   const r = await api.get('/mina', token());
   if (bakgrund && andrad >= start) return mina;
   if (r.ok) mina = { foraldrar: r.foraldrar || [], bokningar: r.bokningar, planer: r.planer, klient: r.klient || null, bedomningar: r.bedomningar || [], media: r.media || [], familj: r.familj || [], kalFeed: r.kalFeed || null, betalning: r.betalning || null, paket: r.paket || [], pott: r.pott || null, saldo: r.saldo || null, staende: r.staende || [], onskningar: r.onskningar || [], notisSett: r.notisSett || '', hamtat: Date.now() };
+  // förälder/spelare kan ha bytts på en annan telefon
+  if (r.ok && r.klient && store.session?.user && (store.session.user.roll || '') !== (r.klient.roll || '')) store.session = { ...store.session, user: { ...store.session.user, roll: r.klient.roll || '' } };
   if (r.ok) { sattRestid(r.klient?.installningar?.restid); synkaKalender(); blockFranMina(r); document.dispatchEvent(new CustomEvent('cap:mina')); }
   return mina;
 }

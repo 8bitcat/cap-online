@@ -1,7 +1,7 @@
 // Admin → Stigen: listorna i prototyp 4 (drömspelare) och stegen per etapp. Sparas på servern och
 // används av Träna själv. Tomma listor = appens standard (data/content.json).
-import { api, filmerNu } from './api.js?v=27d84ad';
-import { BLOCK, nodBlock } from './block.js?v=27d84ad';
+import { api, filmerNu } from './api.js?v=5e1f81b';
+import { BLOCK, nodBlock } from './block.js?v=5e1f81b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);

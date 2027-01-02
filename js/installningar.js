@@ -1,11 +1,11 @@
 // Inställningar (Carl 2026-11-22: "en inställningssida … där man ska kunna justera alla tillåtelser"). Samlar
 // telefonens tillåtelser (notiser, kalendern, kamera, mikrofon, bilder), påminnelserna och kontot på ett ställe.
 // En nekad tillåtelse kan bara ändras i iPhonens Inställningar; knappen Öppna Inställningar går dit (app-settings:).
-import { store } from './store.js?v=27d84ad';
-import { api, API } from './api.js?v=27d84ad';
-import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js?v=27d84ad';
-import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js?v=27d84ad';
-import { minaNu, hamtaMina } from './boka.js?v=27d84ad';
+import { store, arSpelare } from './store.js?v=5e1f81b';
+import { api, API } from './api.js?v=5e1f81b';
+import { notisStod, pushStod, pushSatt, paminnSatt, paminnDagar } from './notiser.js?v=5e1f81b';
+import { kalStod, kalLage, kalSynk, kalAv, kalStatus, kalFragat, kalRestid, sattRestid } from './kalender.js?v=5e1f81b';
+import { minaNu, hamtaMina } from './boka.js?v=5e1f81b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ios = () => !!window.Capacitor?.isNativePlatform?.();
@@ -196,10 +196,11 @@ export function installningarPage() {
     ${notisStod() ? `<label class="toggle"><input type="checkbox" data-action="notis-paminn" ${n.paminn ? 'checked' : ''}><span><b>Träna själv</b><small>${esc(paminnDagar(p?.freq).join(', '))} kl 17, utifrån ${esc(p?.freq || '2')} pass i veckan.</small></span></label>` : ''}
     <p class="small" style="margin:8px 0 0"><a href="#/notiser">Notiserna från Haris ›</a></p>
   </section>` : ''}
-  ${inloggad && k ? barnPanel() + foraldrarPanel() : ''}
+  ${inloggad && k && !arSpelare() ? barnPanel() + foraldrarPanel() : ''}
   <section class="panel inst-panel">
     <h3>Konto</h3>
-    ${inloggad ? `<p class="small" style="margin:0 0 10px">Inloggad som ${esc(store.session.user?.namn || 'förälder')}${store.session.user?.telefon ? ` · ${esc(visaTel(store.session.user.telefon))}` : ''}${k?.barn ? ` · ${esc(k.barn)}` : ''}</p>
+    ${inloggad ? `<p class="small" style="margin:0 0 10px">Inloggad som ${esc(store.session.user?.namn || (arSpelare() ? 'spelare' : 'förälder'))}${store.session.user?.telefon ? ` · ${esc(visaTel(store.session.user.telefon))}` : ''}${k?.barn ? ` · ${esc(k.barn)}` : ''}</p>
+    ${!store.session.user?.foralderId && !(m.familj?.length > 1) ? `<p class="small" style="margin:0 0 10px">Du använder appen som <b>${arSpelare() ? 'spelare' : 'förälder'}</b>. <a href="#/start/1">Byt till ${arSpelare() ? 'förälder' : 'spelare'} ›</a></p>` : ''}
     <div class="btn-row two" style="margin:0"><a class="btn secondary" href="#/losen">🔑 Byt lösenord</a><button class="btn secondary" data-action="logga-ut">Logga ut</button></div>
     <p class="small" style="margin:12px 0 0"><a href="#/radera">Radera mitt konto</a></p>`
     : '<a class="btn grad block" href="#/login">Logga in</a>'}

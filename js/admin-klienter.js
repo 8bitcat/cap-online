@@ -1,14 +1,14 @@
 // Admin → Klienter (Carl 2026-10-23): kundregistret. Haris lägger in en ny kund med mobilnummer och skickar
 // länken som sms, bokar tider åt befintliga kunder, höjer och sänker nivån, planerar pass för personen och ser
 // bedömningarna över tid som diagram. Samma sida på datorn och i appen.
-import { api } from './api.js?v=27d84ad';
-import { lugnt } from './lugnt.js?v=27d84ad';
-import { BLOCK } from './block.js?v=27d84ad';
-import { diagram, sammanfattning } from './diagram.js?v=27d84ad';
-import { betalStatus, kr } from './swish.js?v=27d84ad';
-import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js?v=27d84ad';
-import { saldoHistorik } from './saldo.js?v=27d84ad';
-import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js?v=27d84ad';
+import { api } from './api.js?v=5e1f81b';
+import { lugnt } from './lugnt.js?v=5e1f81b';
+import { BLOCK } from './block.js?v=5e1f81b';
+import { diagram, sammanfattning } from './diagram.js?v=5e1f81b';
+import { betalStatus, kr } from './swish.js?v=5e1f81b';
+import { vantande, lokalUrl, laddaUppVantande, taBortLokal, r2Pa, sattR2 } from './media.js?v=5e1f81b';
+import { saldoHistorik } from './saldo.js?v=5e1f81b';
+import { passMappar, mappKort, mappInnehall, standardRad, mappSpela, blockTid } from './passmappar.js?v=5e1f81b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -136,7 +136,7 @@ function kundForm(k) {
   const ny = !k;
   k = k || { barn: '', efternamn: '', fodd: '', position: 'okand', lag: '', foralder: '', telefon: '', email: '', niva: 1, anteckning: '', status: 'ny' };
   const ar = new Date().getFullYear();
-  const tel = `<div class="field"><label for="ktel">Förälderns mobilnummer</label><input type="tel" id="ktel" name="telefon" value="${esc(ny ? '' : visaTel(k.telefon))}" required placeholder="070-123 45 67" autocomplete="tel"><span class="hint">Det enda som behövs. Används för inloggningen och för sms med länken.</span></div>`;
+  const tel = `<div class="field"><label for="ktel">Mobilnummer (förälderns eller spelarens)</label><input type="tel" id="ktel" name="telefon" value="${esc(ny ? '' : visaTel(k.telefon))}" required placeholder="070-123 45 67" autocomplete="tel"><span class="hint">Det enda som behövs. Används för inloggningen och för sms med länken.</span></div>`;
   const resten = `
       <h3>Spelaren</h3>
       <div class="auto-rad" style="display:flex;gap:12px;flex-wrap:wrap">
@@ -144,7 +144,7 @@ function kundForm(k) {
         <div class="field" style="flex:1;min-width:140px"><label for="kefter">Efternamn</label><input type="text" id="kefter" name="efternamn" value="${esc(k.efternamn || '')}" placeholder="T.ex. Andersson"></div>
       </div>
       <div class="auto-rad" style="display:flex;gap:12px;flex-wrap:wrap">
-        <label class="field" style="flex:1;min-width:120px">Född år <select name="fodd"><option value="">–</option>${Array.from({ length: 12 }, (_, i) => ar - 5 - i).map(y => `<option value="${y}" ${String(k.fodd) === String(y) ? 'selected' : ''}>${y} (${ar - y} år)</option>`).join('')}</select></label>
+        <label class="field" style="flex:1;min-width:120px">Född år <select name="fodd"><option value="">–</option>${Array.from({ length: 66 }, (_, i) => ar - 5 - i).map(y => `<option value="${y}" ${String(k.fodd) === String(y) ? 'selected' : ''}>${y} (${ar - y} år)</option>`).join('')}</select></label>
         <label class="field" style="flex:1;min-width:140px">Position <select name="position">${Object.entries(POS).map(([v, t]) => `<option value="${v}" ${k.position === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       </div>
       <div class="field"><label for="klag">Lag/förening</label><input type="text" id="klag" name="lag" value="${esc(k.lag || '')}" placeholder="T.ex. KBK F2017"></div>
@@ -159,7 +159,7 @@ function kundForm(k) {
   <section>
     <a class="back" href="#${ny ? '/admin/klienter' : '/admin/klient/' + k.id}">‹ ${ny ? 'Klienter' : esc(k.barn)}</a>
     <h1>${ny ? 'Ny kund' : 'Ändra uppgifter'}</h1>
-    ${ny ? `<p class="small muted">Skriv förälderns mobilnummer. Det blir förälderns användarnamn. Sedan skickar du ett sms med en kod: föräldern loggar in med mobilnumret och koden och väljer ett eget lösenord. Barnets namn och födelseår fyller föräldern i själv första gången.</p>` : ''}
+    ${ny ? `<p class="small muted">Skriv mobilnumret till föräldern eller spelaren. Det blir användarnamnet. Sedan skickar du ett sms med en kod. Personen loggar in, väljer ett eget lösenord och väljer sedan förälder eller spelare.</p>` : ''}
     <form data-form="${ny ? 'klient-ny' : 'klient-spara'}" class="panel">
       ${ny ? `${tel}
       ${st.sms ? `<label class="toggle"><input type="checkbox" name="skicka" checked><span><b>Skicka sms:et direkt</b><small>Från ${esc(st.smsFran || 'CapSwe')} till numret ovan. ${st.smsIdag || 0} av ${st.smsTak || 25} sms använda i dag.</small></span></label>` : ''}
@@ -199,7 +199,7 @@ function klientSida() {
     <div class="eyebrow">Klient · nivå ${k.niva} ${esc(nivaNamn(k.niva))}${k.status === 'paus' ? ' · paus' : ''}</div>
     <h1 style="margin-bottom:4px">${esc(helt(k) || 'Barnets namn saknas')}</h1>${k.barn ? '' : `<p class="small muted" style="margin:0 0 6px">Föräldern fyller i barnets namn och födelseår första gången hen loggar in.</p>`}
     <p class="muted small" style="margin:0">${esc(POS[k.position] || '')}${k.fodd ? ` · ${alder(k.fodd)} (${k.fodd})` : ''}${k.lag ? ` · ${esc(k.lag)}` : ''}<br>
-      ${esc(k.foralder || 'Förälder')} · <a href="tel:${esc(k.telefon)}">${esc(visaTel(k.telefon))}</a>${k.email ? ` · <a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''}</p>
+      ${k.roll === 'spelare' ? '<b>Spelare</b>, sköter sitt eget konto' : esc(k.foralder || 'Förälder')} · <a href="tel:${esc(k.telefon)}">${esc(visaTel(k.telefon))}</a>${k.email ? ` · <a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''}</p>
     <div class="btn-row two" style="margin-top:14px">
       <a class="btn grad" href="#/admin/pass/ny/${k.id}">⚽ Planera nytt pass</a>
       <a class="btn secondary" href="#/admin/klient/${k.id}/boka">📅 Boka en tid</a>

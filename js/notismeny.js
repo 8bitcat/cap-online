@@ -3,7 +3,7 @@
 // till sin sida: meddelandet från Haris (#/notis/<id>), bokningssidan för veckan när nya tider öppnas, osv. Samma sida
 // öppnas när man trycker på notisen i telefonen. Olästa = efter familjens notisSett (servern), som flyttas fram när
 // listan, sidan Notiser eller en notis öppnas. Servern sätter då siffran på appikonen till 0 (iPhone, tyst push).
-import { api } from './api.js?v=27d84ad';
+import { api } from './api.js?v=5e1f81b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];

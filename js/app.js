@@ -1,22 +1,22 @@
-import { store, today, weekIndex } from './store.js?v=27d84ad';
-import { VERSION } from './version.js?v=27d84ad';
-import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js?v=27d84ad';
-import { loggaUt, hamtaFilmer, filmerNu } from './api.js?v=27d84ad';
-import { kr } from './swish.js?v=27d84ad';
-import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js?v=27d84ad';
-import { serverStatus, statusNu, sparaBarn } from './api.js?v=27d84ad';
-import { kopplaJamfor } from './passfilm.js?v=27d84ad';
-import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js?v=27d84ad';
-import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js?v=27d84ad';
-import { tiderGlom } from './admin-tider.js?v=27d84ad';
-import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js?v=27d84ad';
-import { api } from './api.js?v=27d84ad';
-import { kalAvsluta } from './kalender.js?v=27d84ad';
-import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js?v=27d84ad';
-import { kollaAppVersion } from './appversion.js?v=27d84ad';
-import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js?v=27d84ad';
-import { guidePanel, guideView } from './admin-guide.js?v=27d84ad';
-import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js?v=27d84ad';
+import { store, today, weekIndex, arSpelare } from './store.js?v=5e1f81b';
+import { VERSION } from './version.js?v=5e1f81b';
+import { notisStod, pushStod, paminnDagar, paminnSatt, pushSatt, paminnUppdatera, testaLokal, testaPush, pushLyssna, pushAuto } from './notiser.js?v=5e1f81b';
+import { loggaUt, hamtaFilmer, filmerNu } from './api.js?v=5e1f81b';
+import { kr } from './swish.js?v=5e1f81b';
+import { loginPage, losenPage, appPage, loggaInViaLank, kontoSubmit, kontoAction, kontoAfterRender, kontoStop, kontoRad } from './konto.js?v=5e1f81b';
+import { serverStatus, statusNu, sparaBarn } from './api.js?v=5e1f81b';
+import { kopplaJamfor } from './passfilm.js?v=5e1f81b';
+import { adminInit, adminPage, adminLadda, adminLaddat, adminAction, adminSubmit, adminAfterRender, adminStop, taggar, adminUppdatera } from './admin.js?v=5e1f81b';
+import { bokaInit, minaPassPage, bokaPage, medHarisPage, bokaAction, startHallTimer, stoppaHallTimer, fyllMina, hamtaMina, minaNu, veckorGlom, passKvarRuta } from './boka.js?v=5e1f81b';
+import { tiderGlom } from './admin-tider.js?v=5e1f81b';
+import { utvecklingInit, utvecklingPage, utvecklingAction } from './utveckling.js?v=5e1f81b';
+import { api } from './api.js?v=5e1f81b';
+import { kalAvsluta } from './kalender.js?v=5e1f81b';
+import { notismenyInit, klockaUppdatera, markeraLast, notisPage, notisMal, notisIkon, fmtNar } from './notismeny.js?v=5e1f81b';
+import { kollaAppVersion } from './appversion.js?v=5e1f81b';
+import { installningarInit, installningarPage, installningarAction, installningarSubmit, introPage, INTRO, kollaNyaTillatelser } from './installningar.js?v=5e1f81b';
+import { guidePanel, guideView } from './admin-guide.js?v=5e1f81b';
+import { blockInit, blockPage, blockAction, blockStart, harBlock, nodBlock, blockNamn, blockKop } from './block.js?v=5e1f81b';
 
 const view = document.getElementById('view');
 const nav = document.querySelector('.tabs');
@@ -29,7 +29,7 @@ let timerHandle = null; // stoppuret i "Kör passet"
 const IS_ARTIFACT = document.querySelector('meta[name="cap-env"]')?.content === 'artifact';
 // Versionsstämpel som deploy-pages.py skriver in. Vid start jämförs den med version.json på webben:
 // skiljer de sig har telefonen en cachad version, och då hämtas sidan om och laddas på nytt.
-const STAMP = '27d84ad';
+const STAMP = '5e1f81b';
 function kollaNyVersion() {
   if (STAMP.startsWith('__') || IS_ARTIFACT) return;
   fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json()).then(async v => {
@@ -415,7 +415,7 @@ function planSession({ minutes, focus }) {
     mitt: [pick('ft2'), pick('pa2'), pick('dr2'), pick('ko4')],
     mv: [pick('ko2'), pick('ft4'), pick('ko1'), pick('pa1')],
   };
-  const name = p.name || 'Barnet';
+  const name = p.name || (arSpelare() ? 'Spelaren' : 'Barnet');
   let main, why, label;
   if (focus === 'position' && byPos[pos]) {
     main = byPos[pos]; label = position(pos).name;
@@ -601,15 +601,20 @@ function moduleCard(m) {
 
 /* ---------- Startguiden ---------- */
 
+// inbjudna föräldrar och konton med syskon är alltid förälder
+const kanValjaRoll = () => !store.session?.user?.foralderId && !(minaNu().familj?.length > 1);
+
 function start(step) {
   step = Number(step) || 1;
   const d = Object.assign({}, store.profile || {}, store.draft);
   const ar = new Date().getFullYear();
-  const fodda = Array.from({ length: 11 }, (_, i) => ar - 5 - i); // 5–15 år
+  const fodda = Array.from({ length: 66 }, (_, i) => ar - 5 - i); // 5–70 år: även äldre spelare registrerar sig
+  const rollVald = arSpelare() ? 'spelare' : store.profile ? 'foralder' : '';
+  const du = arSpelare(), vem = du ? 'du' : esc(d.name || 'barnet');
   const foddVald = d.fodd || (d.age ? String(ar - Number(d.age)) : '');
   // Carl 2026-10-27: efter inloggningen bara namn + födelseår, sedan vidare. Resten (steg 2–3) fylls i från spelarkortet.
   const head = (n, title, lead) => n === 1 ? `
-    <div class="eyebrow">${store.profile ? 'Barnets uppgifter' : 'Välkommen'}</div>
+    <div class="eyebrow">${store.profile ? (arSpelare() ? 'Dina uppgifter' : 'Barnets uppgifter') : 'Välkommen'}</div>
     <h1>${title}</h1>
     <p class="muted">${lead}</p>` : `
     <div class="eyebrow">Spelarkortet · ${n - 1} av 2</div>
@@ -619,8 +624,9 @@ function start(step) {
   if (step === 1) return `
   <section class="wiz">
     <img class="hero-logo" src="assets/cap-logo.png" alt="">
-    ${head(1, 'Ditt barn', 'Skriv barnets namn och vilket år hen är född, så kan ni börja. Mer om barnet kan du fylla i på spelarkortet när du vill.')}
+    ${!kanValjaRoll() ? head(1, 'Ditt barn', 'Skriv barnets namn och vilket år hen är född.') : head(1, 'Vem är du?', 'Är du förälder skriver du barnets namn och födelseår. Är du spelare skriver du dina egna.')}
     <form data-form="wiz1">
+      ${kanValjaRoll() ? `<div class="field"><div class="options">${[['foralder', 'Jag är förälder till en spelare'], ['spelare', 'Jag är spelare']].map(([v, t]) => `<label><input type="radio" name="roll" value="${v}" required ${rollVald === v ? 'checked' : ''}>${t}</label>`).join('')}</div></div>` : ''}
       <div class="field"><label for="name">Förnamn</label><input type="text" id="name" name="name" value="${esc(d.name || '')}" placeholder="T.ex. Elsa" autocomplete="off" autocapitalize="words" required></div>
       <div class="field"><label for="efternamn">Efternamn</label><input type="text" id="efternamn" name="efternamn" value="${esc(d.efternamn || '')}" placeholder="T.ex. Andersson" autocomplete="off" autocapitalize="words" required></div>
       <div class="field"><label for="fodd">Födelseår</label>
@@ -630,7 +636,7 @@ function start(step) {
   </section>`;
   if (step === 2) return `
   <section class="wiz">
-    ${head(2, `Var spelar ${esc(d.name || 'barnet')}?`, 'Positionen styr de specifika momenten. Grunderna är samma för alla.')}
+    ${head(2, `Var spelar ${vem}?`, 'Positionen styr de specifika momenten. Grunderna är samma för alla.')}
     <form data-form="wiz2">
       <div class="field"><span class="label">Position</span>
         <div class="options pos-options">
@@ -640,7 +646,7 @@ function start(step) {
         <div class="options rating">${C.feet.map(f => `<label><input type="radio" name="foot" value="${esc(f)}" ${(d.foot || 'Höger') === f ? 'checked' : ''}>${esc(f)}</label>`).join('')}</div></div>
       <div class="field"><span class="label">Erfarenhet</span>
         <div class="options">${C.experiences.map(x => `<label><input type="radio" name="experience" value="${esc(x)}" ${(d.experience || 'Spelat 1–2 år') === x ? 'checked' : ''}>${esc(x)}</label>`).join('')}</div></div>
-      <div class="field"><span class="label">Vilken spelare vill ${esc(d.name || 'barnet')} bli?</span>
+      <div class="field"><span class="label">Vilken spelare vill ${vem} bli?</span>
         <div class="options drom">
           ${C.stig.drommar.map(x => `<label><input type="radio" name="drom" value="${x.id}" ${d.drom === x.id ? 'checked' : ''}><span><b>${x.ikon} ${esc(x.namn)}</b><small>${esc(x.desc)}</small></span></label>`).join('')}
         </div></div>
@@ -650,13 +656,13 @@ function start(step) {
   const diff = new Set(d.difficulties || []);
   return `
   <section class="wiz">
-    ${head(3, 'Vad vill ni jobba med?', 'Välj det som känns svårt just nu. Det styr förslagen och dagens pass.')}
+    ${head(3, du ? 'Vad vill du jobba med?' : 'Vad vill ni jobba med?', 'Välj det som känns svårt just nu. Det styr förslagen och dagens pass.')}
     <form data-form="wiz3">
       <div class="field"><span class="label">Svårt just nu, välj en eller flera</span>
         <div class="options">${C.choose.difficulties.map(x => `<label><input type="checkbox" name="difficulties" value="${x.id}" ${diff.has(x.id) ? 'checked' : ''}>${esc(x.label)}</label>`).join('')}</div></div>
-      <div class="field"><label for="strengths">Vad är ${esc(d.name || 'barnet')} bra på?</label><input type="text" id="strengths" name="strengths" value="${esc(d.strengths || '')}" placeholder="T.ex. snabb, gillar att dribbla"></div>
+      <div class="field"><label for="strengths">Vad är ${vem} bra på?</label><input type="text" id="strengths" name="strengths" value="${esc(d.strengths || '')}" placeholder="T.ex. snabb, gillar att dribbla"></div>
       <div class="field"><label for="goal">Mål</label><input type="text" id="goal" name="goal" value="${esc(d.goal || '')}" placeholder="T.ex. våga mer med bollen i match"></div>
-      <div class="field"><span class="label">Hur ofta kan ni extraträna?</span>
+      <div class="field"><span class="label">Hur ofta kan ${du ? 'du' : 'ni'} extraträna?</span>
         <div class="options rating">${['1', '2', '3+'].map(f => `<label><input type="radio" name="freq" value="${f}" ${(d.freq || '2') === f ? 'checked' : ''}>${f} / vecka</label>`).join('')}</div></div>
       <div class="btn-row two"><a class="btn secondary" href="#/start/2">‹ Tillbaka</a><button class="btn grad" type="submit">Spara på spelarkortet</button></div>
     </form>
@@ -742,7 +748,7 @@ function merPage() {
     ${rad('/block', '🔓', 'Träningsblock', 'Fler steg på stigen: nivå 2–5, positionen och Hemma Plus')}
     ${rad('/installningar', '⚙️', 'Inställningar', 'Tillåtelser, notiser, kalendern och kontot')}
     ${rad('/notiser', '🔔', 'Notiser', 'Påminnelser och nyheter från Haris')}
-    ${rad('/start/1', '✏️', 'Ändra barnets namn och födelseår', 'Position, drömspelare och mål finns på spelarkortet')}
+    ${rad('/start/1', '✏️', arSpelare() ? 'Ändra ditt namn och födelseår' : 'Ändra barnets namn och födelseår', 'Position, drömspelare och mål finns på spelarkortet')}
     ${store.session?.user?.klientId ? rad('/losen', '🔑', 'Byt lösenord', 'Du loggar in med ditt mobilnummer och lösenordet') : ''}
     ${window.Capacitor?.isNativePlatform?.() ? '' : rad('/app', '📲', 'Hämta appen', 'Lägg CAP på telefonens hemskärm')}
   </section>
@@ -767,7 +773,7 @@ function omdomenPage() {
   const lista = omd.lista;
   return `
   <section><a class="back" href="#/mer">‹ Mer</a><div class="eyebrow">Omdömen</div><h1>Omdömen om Haris</h1>
-    <p class="small muted">Här skriver föräldrar vad de tycker om träningen. Bara ditt förnamn visas, aldrig barnets namn.</p></section>
+    <p class="small muted">Här skriver föräldrar vad de tycker om träningen. Bara ditt förnamn visas.</p></section>
   <section class="panel">
     <h3>Skriv ditt omdöme</h3>
     <form data-form="omdome">
@@ -1039,7 +1045,7 @@ function logForm(kind, id) {
     <h1>Hur gick det?</h1>
     <form data-form="log" data-kind="${kind}" data-id="${id}">
       <div class="field">
-        <span class="label">Svårighetsgrad för barnet</span>
+        <span class="label">Svårighetsgrad för ${arSpelare() ? 'dig' : 'barnet'}</span>
         <div class="options rating">
           <label><input type="radio" name="rating" value="latt">😀 Lätt</label>
           <label><input type="radio" name="rating" value="lagom" checked>🙂 Lagom</label>
@@ -1119,7 +1125,7 @@ function planPage(id) {
 
 function spelarkort() {
   const p = store.profile;
-  if (!p) { toast('Fyll i startguiden först, sedan får ' + (store.draft.name || 'barnet') + ' sitt spelarkort'); return go('/start/1'); }
+  if (!p) { toast('Fyll i startguiden först, sedan får ' + (arSpelare() ? 'du ditt' : (store.draft.name || 'barnet') + ' sitt') + ' spelarkort'); return go('/start/1'); }
   if (store.session && !minaNu().hamtat) hamtaMina().then(kvar());
   const r = ratings();
   const badges = earnedBadges();
@@ -1221,7 +1227,7 @@ function raderaPage() {
   <section>
     <div class="eyebrow">Konto</div>
     <h1>Radera mitt konto</h1>
-    <p>Då tas kontot bort hos Haris: ${esc(store.session.user?.barn || 'barnets')} uppgifter, nivå och bedömningar, filmer och ljud från passen, delade pass och kommande bokningar. Det går inte att ångra.</p>
+    <p>Då tas kontot bort hos Haris: ${esc(arSpelare() ? 'dina' : store.session.user?.barn || 'barnets')} uppgifter, nivå och bedömningar, filmer och ljud från passen, delade pass och kommande bokningar. Det går inte att ångra.</p>
     ${m.saldo?.kvar > 0 ? `<div class="note">Ni har ${m.saldo.kvar} pass kvar hos Haris. Prata med honom om dem innan du raderar.</div>` : ''}
     ${!m.saldo && (pott?.saldo || kvarPass) ? `<div class="note">Ni har ${[pott?.saldo ? `${kr(pott.saldo)} kvar i potten` : '', kvarPass ? `${kvarPass} pass kvar` : ''].filter(Boolean).join(' och ')}. Prata med Haris om pengarna innan du raderar.</div>` : ''}
     <p class="small muted">Vill ni bara sluta få notiser räcker det att stänga av dem under Notiser. Mer om vad som sparas står i <a href="integritet.html">integritetspolicyn</a>.</p>
@@ -1424,7 +1430,7 @@ function modulPage(id) {
   } else {
     body = `<section class="panel">
       <h3>Så går provet till</h3>
-      <p class="small muted">Filma barnet med mobilen och skicka in. Haris tittar, ger återkoppling och godkänner. Ett godkänt prov ger ${C.game.xp.prov} XP och öppnar nästa nivå.</p>
+      <p class="small muted">Filma ${arSpelare() ? 'dig själv' : 'barnet'} med mobilen och skicka in. Haris tittar, ger återkoppling och godkänner. Ett godkänt prov ger ${C.game.xp.prov} XP och öppnar nästa nivå.</p>
       ${done ? '<p class="small">✓ Godkänt av Haris.</p>' : st === 'sent' ? `<p class="small">⏳ Skickat ${fmtDate(rec.date)}. Haris återkommer.</p><button class="btn secondary block" data-action="prov-godkann" data-id="${m.id}">Simulera: Haris godkänner (prototyp)</button>` : `<button class="btn grad block" data-action="prov-skicka" data-id="${m.id}">📹 Skicka film till Haris (prototyp)</button>`}
     </section>`;
   }
@@ -1659,7 +1665,7 @@ function onStigVideo(input) {
 function guide() {
   return `
   <section>
-    <div class="eyebrow">För dig som förälder</div>
+    <div class="eyebrow">${arSpelare() ? 'För dig som spelare' : 'För dig som förälder'}</div>
     <h1>${esc(C.guide.title)}</h1>
     <p class="muted">${esc(C.guide.intro)}</p>
   </section>
@@ -1697,7 +1703,7 @@ function nextStep() {
         <select id="session" name="session">${all.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select></div>
       <div class="field"><label for="weeks">Hur länge?</label>
         <select id="weeks" name="weeks">${['1 vecka', '2 veckor', '3 veckor', '4 veckor eller mer'].map((w, i) => `<option ${i === 2 ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
-      <div class="field"><label for="text">Det här fungerar, men barnet har fortfarande svårt med…</label>
+      <div class="field"><label for="text">Det här fungerar, men ${arSpelare() ? 'jag' : 'barnet'} har fortfarande svårt med…</label>
         <textarea id="text" name="text" required placeholder="T.ex. Första touchen med höger sitter, men bollen studsar iväg när den kommer på vänster."></textarea></div>
       <button class="btn grad block" type="submit">Skicka till Haris</button>
       <p class="small muted" style="margin-top:10px">Prototyp: sparas på den här enheten. Riktig inkorg för Haris kommer med kontot.</p>
@@ -1814,18 +1820,20 @@ async function onSubmit(e) {
     // förnamn, efternamn och födelseår (Carl 2026-10-25: det första man gör efter inloggningen); åldern räknas ut
     const fodd = String(fd.get('fodd') || '');
     const name = (fd.get('name') || '').trim(), efternamn = (fd.get('efternamn') || '').trim();
-    if (!/^\d{4}$/.test(fodd)) { toast('Välj vilket år barnet är fött'); return; }
+    if (!/^\d{4}$/.test(fodd)) { toast('Välj födelseår'); return; }
+    const roll = String(fd.get('roll') || '') || undefined;
     const age = String(new Date().getFullYear() - Number(fodd));
     const isNew = !store.profile;
     // Ny profil: standardvärden tills föräldern fyller i mer på spelarkortet (position, fot, erfarenhet, mål …)
     const p = isNew
       ? { position: store.draft.position || 'okand', foot: 'Höger', experience: 'Spelat 1–2 år', drom: '', difficulties: [], strengths: '', goal: '', freq: '2', ...store.draft, name, efternamn, fodd, age, mer: false }
       : { ...store.profile, name, efternamn, fodd, age };
+    if (roll) p.roll = roll;
     p.recommended = recommend(p);
     store.profile = p;
     store.draft = {};
     if (store.session?.user?.klientId) {
-      const r = await sparaBarn({ barn: name, efternamn, fodd });
+      const r = await sparaBarn({ barn: name, efternamn, fodd, roll });
       if (!r.ok && !r.offline) toast(`Kunde inte spara hos Haris: ${r.fel || 'okänt fel'}`);
     }
     // nytt konto: sista steget samlar alla frågor om lov (notiser, kalendern, påminnelser) på en sida
@@ -1886,7 +1894,7 @@ async function onSubmit(e) {
 /* ---------- Start ---------- */
 
 async function boot() {
-  const res = await fetch('data/content.json?v=27d84ad', { cache: 'no-cache' });
+  const res = await fetch('data/content.json?v=5e1f81b', { cache: 'no-cache' });
   C = await res.json();
   MODS = C.curriculum.levels.flatMap(L => [
     ...L.general.map((m, i) => ({ ...m, level: L.n, track: 'general', index: i })),

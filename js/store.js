@@ -20,6 +20,9 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* privat läge m.m. */ }
 }
 
+// 'spelare' = en spelare som sköter sitt eget konto, annars förälder (Haris 2027-01-02)
+export const arSpelare = () => (store.session ? store.session.user?.roll : store.profile?.roll) === 'spelare';
+
 export const store = {
   // Vald prototyp: 'bibliotek' | 'spelare' | 'utbildning' | null
   get proto() { return data.proto; },

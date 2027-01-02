@@ -1,10 +1,10 @@
 // Admin → Övningar (Carl 2026-10-28: "lägg också till övningsbanken så att Haris kan se den i appen och planera
 // upp ett pass"). Haris söker och filtrerar bland övningarna, ser filmklippet, väljer övningar och gör ett pass av
 // dem åt en klient. Kommer han från ett pass (knappen Ur övningsbanken) läggs de valda i det passet i stället.
-import { hamtaBank, bankNu, blockAv, malNu, sattMal, klippHtml, kopplaKlipp } from './ovningsbank.js?v=27d84ad';
-import { klienterNu, klienterLadda, klienterLaddade } from './admin-klienter.js?v=27d84ad';
-import { ovfRaknare } from './admin-ovfragor.js?v=27d84ad';
-import { passMedOvningar, passLaggTill } from './admin-pass.js?v=27d84ad';
+import { hamtaBank, bankNu, blockAv, malNu, sattMal, klippHtml, kopplaKlipp } from './ovningsbank.js?v=5e1f81b';
+import { klienterNu, klienterLadda, klienterLaddade } from './admin-klienter.js?v=5e1f81b';
+import { ovfRaknare } from './admin-ovfragor.js?v=5e1f81b';
+import { passMedOvningar, passLaggTill } from './admin-pass.js?v=5e1f81b';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
